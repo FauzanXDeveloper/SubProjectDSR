@@ -25,6 +25,17 @@
       verdict === calculatorEngine.VERDICT.ELIGIBLE;
   }
 
+  /* v2 NDI layer - display only, the decision rules above are unchanged. */
+  function ndiProfile(netIncome, ndi) {
+    var customer = CalculatorApp.state.customer || {};
+    return calculatorEngine.ndiV2.compute({
+      netIncome: netIncome,
+      ndi: ndi,
+      location: customer.workplaceLocation,
+      household: customer.householdSize
+    });
+  }
+
   CalculatorApp.combinedDecisionData = function (mode) {
     if (!CalculatorApp.computed.intakeReady) {
       return null;
@@ -109,6 +120,8 @@
         var newCommitment = homeShare + existingCommitment +
           personalFinancingShare + creditCardShare;
         var dsr = personalIncome.net > 0 ? newCommitment / personalIncome.net : 0;
+        var ndi = personalIncome.net - newCommitment;
+        var profile = ndiProfile(personalIncome.net, ndi);
         var threshold = calculatorEngine.hfThreshold(
           personalIncome.gross,
           getApplicantType(applicant.key)
@@ -157,6 +170,9 @@
           existing: existingCommitment,
           commit: newCommitment,
           net: personalIncome.net,
+          ndi: ndi,
+          stressNdiV2: profile.stressNdiV2,
+          assumedNet: profile.assumedNetIncome,
           dsr: dsr
         };
       });
@@ -174,6 +190,8 @@
       var homeResult = CalculatorApp.computeHF();
       var homeInstalmentAmount = homeResult.ctf !== 0 ? homeResult.ctf : homeResult.instalment;
       var homeNet = homeResult.income ? homeResult.income.netIncome : calculatedValues.netIncome;
+      var homeNdi = homeNet - homeResult.newCommitment;
+      var homeProfile = ndiProfile(homeNet, homeNdi);
 
       return {
         kind: 'single',
@@ -187,7 +205,9 @@
         }],
         commitment: homeResult.newCommitment,
         dsr: homeResult.newDSR,
-        ndi: homeNet - homeResult.newCommitment,
+        ndi: homeNdi,
+        stressNdiV2: homeProfile.stressNdiV2,
+        assumedNet: homeProfile.assumedNetIncome,
         verdict: homeResult.verdict,
         prods: ['HF'],
         labelProds: ['HF']
@@ -250,6 +270,7 @@
     var newCommitment = calculatedValues.grandTotal + resultInstalments;
     var dsr = calculatedValues.netIncome > 0 ? newCommitment / calculatedValues.netIncome : 0;
     var ndi = calculatedValues.netIncome - newCommitment;
+    var ndiValues = ndiProfile(calculatedValues.netIncome, ndi);
     var combinedDsrPassed = governingThreshold > 0 && dsr <= governingThreshold;
 
     var finalVerdict;
@@ -281,6 +302,8 @@
       commitment: newCommitment,
       dsr: dsr,
       ndi: ndi,
+      stressNdiV2: ndiValues.stressNdiV2,
+      assumedNet: ndiValues.assumedNetIncome,
       verdict: finalVerdict,
       prods: resultParts.map(function (part) { return part.code; }),
       labelProds: labelProducts
@@ -308,6 +331,8 @@ function buildPerApplicantBanner(decision) {
         '</div>' +
         '<div class="cb-metric"><span>New commitment</span><b>' + formatCurrency(row.commit) + '</b></div>' +
         '<div class="cb-metric"><span>Personal net</span><b>' + formatCurrency(row.net) + '</b></div>' +
+        '<div class="cb-metric"><span>NDI</span><b>' + formatCurrency(row.ndi) + '</b></div>' +
+        '<div class="cb-metric"><span>Stress NDI (v2)</span><b>' + formatCurrency(row.stressNdiV2) + '</b></div>' +
         '<div class="cb-metric"><span>DSR</span><b class="cb-dsr">' + formatPercent(row.dsr, DSR_DECIMALS) + '</b></div>' +
         '<div class="cb-metric"><span class="verdict ' + (row.ok ? 'ok' : 'fail') + '">' + verdictText + '</span></div>' +
       '</div>';
@@ -340,6 +365,7 @@ function buildPerApplicantBanner(decision) {
         '<div class="cb-metric"><span>New commitment</span><b>' + formatCurrency(decision.commitment) + '</b></div>' +
         '<div class="cb-metric"><span>New DSR</span><b class="cb-dsr">' + formatPercent(decision.dsr, DSR_DECIMALS) + '</b></div>' +
         '<div class="cb-metric"><span>NDI</span><b>' + formatCurrency(decision.ndi) + '</b></div>' +
+        '<div class="cb-metric"><span>Stress NDI (v2)</span><b>' + formatCurrency(decision.stressNdiV2) + '</b></div>' +
         '<div class="cb-metric"><span class="verdict ' + decisionClass + '">' + decisionText + '</span></div>' +
       '</div></div>';
   }

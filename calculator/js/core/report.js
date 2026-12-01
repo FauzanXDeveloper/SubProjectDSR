@@ -256,12 +256,22 @@ function applicantHtml() {
   }
   function hfBlock(res) {
     var h = App.state.hf;
+    var netIncome = (res.income && res.income.netIncome) || 0;
+    var ndi = netIncome - res.newCommitment;
+    var enh = E.ndiV2.compute({
+      netIncome: netIncome,
+      ndi: ndi,
+      location: App.state.customer.workplaceLocation,
+      household: App.state.customer.householdSize
+    });
     return '<div class="rep-prod">' +
       '<div class="rep-prod-h">Home Financing - ' + esc(h.product) + '</div>' +
       dl([
         ['Financing', fmt(res.totalFinancing)],
         ['Effective Rate', pct(res.effectiveRate, 2)],
-        ['Instalment', fmt(res.instalment)]
+        ['Instalment', fmt(res.instalment)],
+        ['NDI', fmt(ndi)],
+        ['Stress NDI (v2)', fmt(enh.stressNdiV2)]
       ], 3) + '</div>';
   }
   function ccBlock(res, heading) {
@@ -367,11 +377,14 @@ function decisionHtml(mode) {
           '<td><b>' + esc(r.name) + '</b><br><span class="rep-dec-build">' + esc(build.join(' + ')) + '</span></td>' +
           '<td class="num">' + fmt(r.commit) + '</td>' +
           '<td class="num">' + fmt(r.net) + '</td>' +
+          '<td class="num">' + fmt(r.ndi) + '</td>' +
+          '<td class="num">' + fmt(r.stressNdiV2) + '</td>' +
           '<td class="num">' + pct(r.dsr, DP) + '</td>' +
           '<td>' + decPillOk(r.ok, r.labelProds || r.prods) + '</td></tr>';
       }).join('');
       var tbl = '<table class="rep-tbl rep-dec-tbl"><thead><tr>' +
         '<th>Applicant</th><th class="num">New Commitment</th><th class="num">Personal Net</th>' +
+        '<th class="num">NDI</th><th class="num">Stress NDI (v2)</th>' +
         '<th class="num">DSR</th><th>Decision</th></tr></thead><tbody>' + body + '</tbody></table>';
       return section('Combined Decision',
         '<div class="rep-dec-note">Home instalment ' + fmt(d.hfInst) + ' split &divide; ' + d.N + '</div>' + tbl);
@@ -381,6 +394,8 @@ function decisionHtml(mode) {
       return esc(p.label) + ': ' + (E.verdictLabel(p.verdict) || '-');
     }).join('  &middot;  ') + '</div>') : '';
     var finalLine = '<div class="rep-dec-final"><span>New DSR ' + pct(d.dsr, DP) + '</span>' +
+      '<span>NDI ' + fmt(d.ndi) + '</span>' +
+      '<span>Stress NDI (v2) ' + fmt(d.stressNdiV2) + '</span>' +
       decPill(d.verdict, d.labelProds || d.prods) + '</div>';
     return section(d.multi ? 'Combined Decision' : 'Application Summary', extra + finalLine);
   }

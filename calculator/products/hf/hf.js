@@ -874,6 +874,16 @@ App.computeHF = function () {
 
     App.refreshHFJointBlocks();
 
+    /* v2 NDI enhancement - additive, the legacy DSR above is untouched. */
+    var netIncome = (r.income && r.income.netIncome) || 0;
+    var ndi = netIncome - r.newCommitment;
+    var enh = E.ndiV2.compute({
+      netIncome: netIncome,
+      ndi: ndi,
+      location: s.customer.workplaceLocation,
+      household: s.customer.householdSize
+    });
+
     var out = el('hf-out');
     if (out) {
       var finBlock;
@@ -929,7 +939,10 @@ App.computeHF = function () {
         tile('Monthly Installment', fmt(r.instalment)) +
         tile('Monthly CTF Installment', fmt(r.ctf)) +
         tile('New Commitment', fmt(r.newCommitment)) +
+        tile('NDI', fmt(ndi), ndi > 0 ? 'good' : 'accent') +
+        tile('Stress NDI (v2)', fmt(enh.stressNdiV2), enh.applied ? 'accent' : '') +
         tile('New DSR', fmtPct(r.newDSR, DSR_DP)) +
+        tile('Cost of Living Factor', enh.applied ? (enh.costPct).toFixed(4) + '%' : '-') +
         '</div></div>';
     }
     refreshHFPricing();

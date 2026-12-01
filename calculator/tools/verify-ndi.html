@@ -162,6 +162,22 @@
     ['Stress threshold under 10k (0.70)', stress.threshold.toFixed(2), '0.70', check(stress.threshold, 0.70)]
   ]);
 
+  /* ---------------- 6. HF / Home One Account (refinance) ---------------- */
+  h2('6. HF NDI and Stress NDI - normal HF and CTF (Home One) refinance');
+  var hfCases = [
+    ['Home Financing', 5010, 2563, 'urban', '3', 2447.00, 2141.67],
+    ['Home One Account (CTF)', 5010, 800, 'urban', '3', 4210.00, 3684.69]
+  ];
+  render(['Facility', 'Net income', 'New commitment', 'NDI', 'Stress NDI (v2)', 'Result'],
+    hfCases.map(function (c) {
+      var ndi = c[1] - c[2];
+      var r = Engine.ndiV2.compute({ netIncome: c[1], ndi: ndi, location: c[3], household: c[4] });
+      var ok = close(ndi, c[5]) && close(r.stressNdiV2, c[6]);
+      if (ok) pass++; else fail++;
+      return [c[0], money(c[1]), money(c[2]), money(ndi), money(r.stressNdiV2),
+        '<span class="' + (ok ? 'pass' : 'fail') + '">' + (ok ? 'PASS' : 'FAIL') + '</span>'];
+    }));
+
   var box = document.createElement('div');
   box.className = 'summary ' + (fail ? 'bad' : 'ok');
   box.textContent = fail
