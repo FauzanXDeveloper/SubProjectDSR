@@ -88,8 +88,7 @@
     var rateLabel = r.deviationUsed ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
       : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : 'NA');
     return '<div class="subhead">' + esc(r.name) + ' - result</div>' +
-      '<p><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>&nbsp;&nbsp;' +
-      '<span class="verdict ' + (r.dsr > 0 && r.dsr <= r.threshold ? 'ok' : 'fail') + '">DSR ' + fmtPct(r.dsr, DSR_DP) + '</span></p>' +
+      '<p><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></p>' +
       gauge(r.dsr, r.threshold) +
       '<div class="tile-grid" style="margin-top:10px">' +
       tile('Risk Rating', rgLabel, 'accent') +

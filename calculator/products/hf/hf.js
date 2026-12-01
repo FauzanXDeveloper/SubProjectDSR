@@ -40,7 +40,7 @@
     return '<option value="">Select tenure</option>' + yearList.map(function (year) {
       var isSelected = String(year) === String(selectedYears);
       return '<option value="' + year + '"' + (isSelected ? ' selected' : '') + '>' +
-        year + (year === 1 ? ' year' : ' years') + '</option>';
+        year + (year === 1 ? ' year' : ' years') + ' (' + (year * 12) + ' months)</option>';
     }).join('');
   }
 
@@ -666,6 +666,7 @@ App.renderHF = function () {
       var ho = h.hoa;
       var termGrid = function (t, p) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
+          field('Renovation + Education', p + '-ren', t.renovation) +
           field('MRTT Contribution', p + '-mrtt', t.mrtt) +
           field('Valuation Cost', p + '-val', t.valuation) +
           field('Legal &amp; Stamping Cost', p + '-legal', t.legal) +
@@ -721,7 +722,8 @@ App.renderHF = function () {
       if (h.product === 'HOME ONE ACCOUNT') {
         bindNum('hoa-prop', h.hoa, 'propertyValue'); bindNum('hf-ctf', h, 'ctf');
         [['hoa1', h.hoa.t1], ['hoa2', h.hoa.t2]].forEach(function (p) {
-          bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-mrtt', p[1], 'mrtt');
+          bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-ren', p[1], 'renovation');
+          bindNum(p[0] + '-mrtt', p[1], 'mrtt');
           bindNum(p[0] + '-val', p[1], 'valuation'); bindNum(p[0] + '-legal', p[1], 'legal');
           bindTenureSelect(p[0] + '-tenure', p[1], 'tenureYears'); bindNum(p[0] + '-sbr', p[1], 'sbrPct');
           bindNum(p[0] + '-spread', p[1], 'spreadPct');
@@ -750,30 +752,73 @@ App.computeHF = function () {
     });
   };
 
+  /* Mirrors the approved Home One Excel sheet: rows c1..t, totals column. */
   function hoaFinTable(r, s) {
-    var t1 = s.hf.hoa.t1, t2 = s.hf.hoa.t2;
-    var pv = num(s.hf.hoa.propertyValue);
-    var mof1 = pv > 0 ? r.term1.totalFinancing / pv : 0;
-    var mof2 = pv > 0 ? r.term2.totalFinancing / pv : 0;
-    function pctRaw(v) { return fmtPct(num(v) / 100, 2); }
+    var hoa = s.hf.hoa;
+    var pv = num(hoa.propertyValue);
+    var ceilingPct = num(hoa.ceilingPct) || 10;
+    var ceiling = ceilingPct / 100;
+
+    function term(t) {
+      var financing = num(t.financing), renovation = num(t.renovation);
+      var mrtt = num(t.mrtt), valuation = num(t.valuation), legal = num(t.legal);
+      var fec = valuation + legal;
+      var total = financing + renovation + mrtt + fec;
+      var tenure = num(t.tenureYears);
+      var sbr = num(t.sbrPct), spread = num(t.spreadPct);
+      var effective = (sbr + spread) / 100;
+      return {
+        financing: financing, renovation: renovation, mrtt: mrtt,
+        valuation: valuation, legal: legal, fec: fec, total: total,
+        tenure: tenure, sbr: sbr, spread: spread, effective: effective,
+        origMof: pv > 0 ? (financing + renovation) / pv : 0,
+        fecMof: pv > 0 ? fec / pv : 0,
+        mrttMof: pv > 0 ? (mrtt + fec) / pv : 0,
+        totalMof: pv > 0 ? total / pv : 0,
+        selling: E.sellingPrice(ceiling, tenure, total),
+        instCeiling: E.monthlyInstalment(ceiling, tenure, total),
+        instEffective: E.monthlyInstalment(effective, tenure, total)
+      };
+    }
+
+    var a = term(hoa.t1), b = term(hoa.t2);
+    var valuation = a.valuation + b.valuation;
+    var legal = a.legal + b.legal;
+    var mrtt = a.mrtt + b.mrtt;
+    var fec = a.fec + b.fec;
+    var total = a.total + b.total;
+    var original = a.financing + a.renovation + b.financing + b.renovation;
+    var selling = a.selling + b.selling;
+    var instCeiling = a.instCeiling + b.instCeiling;
+    var instEffective = a.instEffective + b.instEffective;
+    var mrttFecRatio = pv > 0 ? (mrtt + fec) / pv : 0;
+
+    function pct(v) { return fmtPct(v, 2); }
     function yrs(v) { return num(v) ? String(num(v)) : ''; }
 
     var rows = [
       ['Property Value', '', '', fmt(pv)],
-      ['Original Financing Amount', fmt(t1.financing), fmt(t2.financing), fmt(num(t1.financing) + num(t2.financing))],
-      ['MRTT Contribution', fmt(t1.mrtt), fmt(t2.mrtt), fmt(num(t1.mrtt) + num(t2.mrtt))],
-      ['Valuation Cost', fmt(t1.valuation), fmt(t2.valuation), fmt(num(t1.valuation) + num(t2.valuation))],
-      ['Legal &amp; Stamping Cost', fmt(t1.legal), fmt(t2.legal), fmt(num(t1.legal) + num(t2.legal))],
-      ['FEC (Entry Cost)', fmt(r.term1.fec), fmt(r.term2.fec), fmt(r.fec)],
-      ['Financing Tenure (Years)', yrs(t1.tenureYears), yrs(t2.tenureYears), ''],
-      ['Total Financing Amount', fmt(r.term1.totalFinancing), fmt(r.term2.totalFinancing), fmt(r.totalFinancing), true],
-      ['Total Margin of Financing', fmtPct(mof1, 2), fmtPct(mof2, 2), fmtPct(r.totalMOF, 2)],
-      ['Standardised Base Rate (SBR)', pctRaw(t1.sbrPct), pctRaw(t2.sbrPct), ''],
-      ['Spread on SBR ( + or - )', pctRaw(t1.spreadPct), pctRaw(t2.spreadPct), ''],
-      ['Effective Rate', fmtPct(r.term1.effectiveRate, 2), fmtPct(r.term2.effectiveRate, 2), ''],
-      ['Instalment Based on Effective Rate', fmt(r.term1.instalment), fmt(r.term2.instalment), fmt(r.instalment), true],
-      ['Instalment Based on Full Tenure', fmt(r.fullTenure1), fmt(r.fullTenure2), fmt(r.fullTenure1 + r.fullTenure2), true]
+      ['Original Financing Amount', fmt(a.financing), fmt(b.financing), fmt(a.financing + b.financing)],
+      ['Renovation + Education', fmt(a.renovation), fmt(b.renovation), fmt(a.renovation + b.renovation)],
+      ['MRTT Contribution', fmt(a.mrtt), fmt(b.mrtt), fmt(mrtt)],
+      ['Valuation Cost', fmt(a.valuation), fmt(b.valuation), fmt(valuation)],
+      ['Legal &amp; Stamping Cost', fmt(a.legal), fmt(b.legal), fmt(legal)],
+      ['FEC (Entry Costs)', fmt(a.fec), fmt(b.fec), fmt(fec)],
+      ['Financing Tenure (Years)', yrs(a.tenure), yrs(b.tenure), ''],
+      ['Total Financing Amount', fmt(a.total), fmt(b.total), fmt(total), true],
+      ['Original HF MOF', pct(a.origMof), pct(b.origMof), pct(pv > 0 ? original / pv : 0)],
+      ['FEC MOF', pct(a.fecMof), pct(b.fecMof), pct(pv > 0 ? fec / pv : 0)],
+      ['MRTT MOF (Inclusive FEC)', pct(a.mrttMof), pct(b.mrttMof), pct(pv > 0 ? (mrtt + fec) / pv : 0)],
+      ['Total Margin of Financing (MOF)', pct(a.totalMof), pct(b.totalMof), pct(pv > 0 ? total / pv : 0), true],
+      ['Ceiling Rate', pct(ceiling), pct(ceiling), pct(ceiling)],
+      ['Selling Price (Based on Ceiling Rate)', fmt(a.selling), fmt(b.selling), fmt(selling)],
+      ['Instalment Based on Ceiling Rate', fmt(a.instCeiling), fmt(b.instCeiling), fmt(instCeiling), true],
+      ['Standardised Base Rate (SBR)', pct(a.sbr / 100), pct(b.sbr / 100), ''],
+      ['Spread on SBR ( + or - )', pct(a.spread / 100), pct(b.spread / 100), ''],
+      ['Effective Rate', pct(a.effective), pct(b.effective), ''],
+      ['Instalment Based on Effective Rate', fmt(a.instEffective), fmt(b.instEffective), fmt(instEffective), true]
     ];
+
     var body = rows.map(function (rw) {
       var cls = rw[4] ? ' class="hoa-emph"' : '';
       return '<tr' + cls + '><td class="hoa-lbl">' + rw[0] + '</td>' +
@@ -781,10 +826,13 @@ App.computeHF = function () {
         '<td class="num">' + (rw[2] === '' ? '-' : rw[2]) + '</td>' +
         '<td class="num hoa-total">' + (rw[3] === '' ? '-' : rw[3]) + '</td></tr>';
     }).join('');
+
     return '<div class="tbl-wrap"><table class="tbl hoa-tbl">' +
       '<thead><tr><th>Facility</th><th class="num">Term Financing 1</th>' +
       '<th class="num">Term Financing 2</th><th class="num">Total</th></tr></thead>' +
-      '<tbody>' + body + '</tbody></table></div>';
+      '<tbody>' + body + '</tbody></table></div>' +
+      '<p class="hoa-note">Note: MRTT + FEC cost is ' +
+      (mrttFecRatio <= 0.10 ? 'within' : 'exceeded') + ' 10%</p>';
   }
 
   App.refreshHFJointBlocks = function () {
@@ -900,50 +948,80 @@ App.computeHF = function () {
       }
 
       var inc = r.income;
-      out.innerHTML =
-        '<div class="result-card">' +
-        '<div class="rc-head"><span class="rc-title">Income (' + (r.perApplicant.length > 1 ? 'combined, ' + r.perApplicant.length + ' applicants' : 'single applicant') + ')</span></div>' +
+      var proposed = r.ctf !== 0 ? r.ctf : r.instalment;
+      var currentDSR = netIncome > 0 ? r.grandTotal / netIncome : 0;
+      var beforeBTDSR = netIncome > 0 ? (r.totalCommitment + proposed) / netIncome : 0;
+
+      /* Income already appears in Step C - repeat it only when applicants are combined. */
+      var incomeCard = r.perApplicant.length > 1
+        ? '<div class="result-card">' +
+          '<div class="rc-head"><span class="rc-title">Income (combined, ' + r.perApplicant.length + ' applicants)</span></div>' +
+          '<div class="tile-grid">' +
+          tile('Basic Income', fmt(inc.basic)) +
+          tile('Fixed Allowance', fmt(inc.fixedAllowance)) +
+          tile('Other Income', fmt(inc.otherIncome)) +
+          tile('Commission', fmt(inc.commission)) +
+          tile('OT', fmt(inc.ot)) +
+          tile('Gross Income', fmt(inc.grossIncome), 'accent') +
+          tile('EPF', fmt(inc.epf)) +
+          tile('PCB/Zakat/Tax Deduction', fmt(inc.pcb)) +
+          tile('Socso', fmt(inc.socso)) +
+          tile('Net Income', fmt(inc.netIncome), 'good') +
+          '</div></div>'
+        : '';
+
+      /* Stress is displayed for requirement only - the summary uses the normal DSR/NDI. */
+      var stressCommit = r.stressTotal + proposed;
+      var stressDSR = netIncome > 0 ? stressCommit / netIncome : 0;
+      var stressNDI = netIncome - stressCommit;
+      var stressDSRV2 = enh.assumedNetIncome > 0 ? r.newCommitment / enh.assumedNetIncome : 0;
+
+      var stressCard =
+        '<div class="result-card stress">' +
+        '<div class="rc-head"><span class="rc-title">Stress Test (requirement)</span></div>' +
+        '<div class="subhead">Old stress test (v1)</div>' +
         '<div class="tile-grid">' +
-        tile('Basic Income', fmt(inc.basic)) +
-        tile('Fixed Allowance', fmt(inc.fixedAllowance)) +
-        tile('Other Income', fmt(inc.otherIncome)) +
-        tile('Commission', fmt(inc.commission)) +
-        tile('OT', fmt(inc.ot)) +
-        tile('Gross Income', fmt(inc.grossIncome), 'accent') +
-        tile('EPF', fmt(inc.epf)) +
-        tile('PCB/Zakat/Tax Deduction', fmt(inc.pcb)) +
-        tile('Socso', fmt(inc.socso)) +
-        tile('Net Income', fmt(inc.netIncome), 'good') +
-        '</div></div>' +
+        tile('Stress Test Combined Instalment', fmt(stressCommit)) +
+        tile('Stress NDI', fmt(stressNDI)) +
+        tile('Stress DSR', fmtPct(stressDSR, DSR_DP)) +
+        '</div>' +
+        '<div class="subhead">New stress test (v2)</div>' +
+        '<div class="tile-grid">' +
+        tile('Net Income with Assumed Increment', fmt(enh.assumedNetIncome)) +
+        tile('Stress NDI (v2)', fmt(enh.stressNdiV2), enh.applied ? 'accent' : '') +
+        tile('Stress DSR (v2)', enh.applied ? fmtPct(stressDSRV2, DSR_DP) : '-') +
+        '</div></div>';
+
+      out.innerHTML = incomeCard +
         '<div class="result-card">' +
         '<div class="rc-head"><span class="rc-title">Commitments</span></div>' +
         '<div class="tile-grid">' +
         r.perApplicant.map(function (p) {
-          return tile(p.label + ' (L57)', fmt(p.l57));
+          return tile(p.label, fmt(p.l57));
         }).join('') +
-        tile('Total CCRIS (L55)', fmt(r.totalCommitment)) +
-        tile('Deduct BT &amp; PF Settlement (L56)', fmt(r.btTotal)) +
-        tile('Grand Total Commitment (L57)', fmt(r.grandTotal), 'accent') +
+        tile('Total CCRIS', fmt(r.totalCommitment)) +
+        tile('Deduct BT &amp; PF Settlement', fmt(r.btTotal)) +
+        tile('Grand Total Commitment', fmt(r.grandTotal), 'accent') +
         '</div></div>' +
         '<div class="result-card">' +
         '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
         finBlock + '</div>' +
         '<div class="result-card">' +
-        '<div class="rc-head"><span class="rc-title">DSR After Balance Transfer</span>' +
+        '<div class="rc-head"><span class="rc-title">DSR Summary</span>' +
         (r.verdict && App.mode !== 'hf' ? '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>' : '') +
         '</div>' +
-        '<p><span class="verdict ' + (r.newDSR > 0 && r.threshold > 0 && r.newDSR <= r.threshold ? 'ok' : 'fail') +
-        '">DSR ' + fmtPct(r.newDSR, DSR_DP) + '</span></p>' +
         gauge(r.newDSR, r.threshold || 0.0001) +
         '<div class="tile-grid" style="margin-top:10px">' +
         tile('Monthly Installment', fmt(r.instalment)) +
         tile('Monthly CTF Installment', fmt(r.ctf)) +
         tile('New Commitment', fmt(r.newCommitment)) +
         tile('NDI', fmt(ndi), ndi > 0 ? 'good' : 'accent') +
-        tile('Stress NDI (v2)', fmt(enh.stressNdiV2), enh.applied ? 'accent' : '') +
-        tile('New DSR', fmtPct(r.newDSR, DSR_DP)) +
+        tile('Current DSR', fmtPct(currentDSR, DSR_DP)) +
+        tile('DSR Before BT', fmtPct(beforeBTDSR, DSR_DP)) +
+        tile('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
         tile('Cost of Living Factor', enh.applied ? (enh.costPct).toFixed(4) + '%' : '-') +
-        '</div></div>';
+        '</div></div>' +
+        stressCard;
     }
     refreshHFPricing();
   };

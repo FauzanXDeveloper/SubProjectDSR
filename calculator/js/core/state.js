@@ -123,9 +123,10 @@ function defaultState() {
 
         hoa: {
           propertyValue: '',
-          t1: { financing: '', mrtt: '', valuation: '', legal: '',
+          ceilingPct: 10,
+          t1: { financing: '', renovation: '', mrtt: '', valuation: '', legal: '',
                 tenureYears: '', sbrPct: 2.75, spreadPct: '' },
-          t2: { financing: '', mrtt: '', valuation: '', legal: '',
+          t2: { financing: '', renovation: '', mrtt: '', valuation: '', legal: '',
                 tenureYears: '', sbrPct: 2.75, spreadPct: '' }
         }
       },

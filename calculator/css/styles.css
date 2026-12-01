@@ -934,3 +934,6 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   padding: 2px 8px; font-size: 10px; letter-spacing: .06em;
 }
 .v2-compare { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+/* Home One facility table note */
+.hoa-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: right; }

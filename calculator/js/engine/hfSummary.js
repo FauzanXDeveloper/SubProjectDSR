@@ -8,7 +8,7 @@
 
   function hfTerm(t) {
     var fec = num(t.valuation) + num(t.legal);
-    var totalFin = num(t.financing) + num(t.mrtt) + fec;
+    var totalFin = num(t.financing) + num(t.renovation) + num(t.mrtt) + fec;
     var effRate = (num(t.sbrPct) + num(t.spreadPct)) / 100;
     return {
       fec: fec, totalFinancing: totalFin, effectiveRate: effRate,
@@ -33,10 +33,13 @@
         else btPF += num(r.repayment);
       });
       var l56 = btCC + btPF;
-      return { key: a.key, label: a.label, l55: t.total, l56: l56, l57: t.total - l56 };
+      return { key: a.key, label: a.label, l55: t.total, l55Stress: t.stressTotal,
+        l56: l56, l57: t.total - l56 };
     });
-    var L55 = 0, L56 = 0, L57 = 0;
-    perApplicant.forEach(function (p) { L55 += p.l55; L56 += p.l56; L57 += p.l57; });
+    var L55 = 0, L56 = 0, L57 = 0, L55S = 0;
+    perApplicant.forEach(function (p) {
+      L55 += p.l55; L56 += p.l56; L57 += p.l57; L55S += p.l55Stress;
+    });
 
     var isHOA = opts.product === 'HOME ONE ACCOUNT';
     var term1 = null, term2 = null, fullTenure1 = 0, fullTenure2 = 0;
@@ -76,6 +79,7 @@
       income: inc, hfType: hfType,
       perApplicant: perApplicant,
       totalCommitment: L55, btTotal: L56, grandTotal: L57,
+      stressTotal: L55S,
       isHOA: isHOA, term1: term1, term2: term2,
       fullTenure1: fullTenure1, fullTenure2: fullTenure2,
       fec: fec, totalFinancing: totalFin, totalMOF: totalMOF,

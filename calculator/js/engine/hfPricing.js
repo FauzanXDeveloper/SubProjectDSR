@@ -145,7 +145,7 @@
       t1: t1, t2: t2, totals: totals,
       blendedRate: blendedRate, mrttFecRatio: mrttFecRatio,
       entryGuide3pct: property * 0.03,
-      note: mrttFecRatio <= 0.05 ? 'MRTT + FEC within 5%' : 'MRTT + FEC exceeded 5%'
+      note: mrttFecRatio <= 0.10 ? 'MRTT + FEC within 10%' : 'MRTT + FEC exceeded 10%'
     };
   }
 

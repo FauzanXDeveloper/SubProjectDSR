@@ -192,8 +192,7 @@ function ccCardResultHtml(rc) {
     var rgLabel = rg ? rg
       : (rc.iScore ? 'Below RG5' : '-');
     return '<div class="subhead">' + esc(rc.name) + ' - result' + (rc.card && rc.card.useProposed ? ' (proposed limit)' : '') + '</div>' +
-      '<p><span class="verdict ' + vClass(rc.verdict) + '">' + vLabel(rc.verdict) + '</span>&nbsp;&nbsp;' +
-      '<span class="verdict ' + (rc.dsr <= rc.threshold && rc.dsr > 0 ? 'ok' : 'fail') + '">DSR ' + fmtPct(rc.dsr, DSR_DP) + '</span></p>' +
+      '<p><span class="verdict ' + vClass(rc.verdict) + '">' + vLabel(rc.verdict) + '</span></p>' +
       gauge(rc.dsr, rc.threshold) +
       '<div class="tile-grid" style="margin-top:10px">' +
       tile('Credit Card Risk Grade', rgLabel, 'accent') +
@@ -227,10 +226,8 @@ function ccCardResultHtml(rc) {
     out.innerHTML =
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Result' + (App.state.cc.useProposed ? ' (proposed limit)' : '') + '</span>' +
-
-      '<span>' + (App.mode === 'cc' ? '' : '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>&nbsp;&nbsp;') +
-      '<span class="verdict ' + (r.afterBT.dsr <= r.threshold && r.afterBT.dsr > 0 ? 'ok' : 'fail') +
-      '">DSR ' + fmtPct(r.afterBT.dsr, DSR_DP) + '</span></span></div>' +
+      (App.mode === 'cc' ? '' : '<span><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></span>') +
+      '</div>' +
       gauge(r.afterBT.dsr, r.threshold) +
       '<div class="tile-grid" style="margin-top:10px">' +
       tile('Credit Card Risk Grade', rgLabel, 'accent') +

@@ -106,7 +106,7 @@
   /* ---------------- formatting helpers (shared) ---------------- */
 
   Engine.formatAmount = function (v, dashZero) {
-    var n = parseFloat(v);
+    var n = parseFloat(String(v == null ? '' : v).replace(/[,\s%]/g, ''));
     if (!isFinite(n) || (dashZero !== false && n === 0)) return '-';
     return n.toLocaleString('en-MY', {
       minimumFractionDigits: 2, maximumFractionDigits: 2
@@ -118,7 +118,7 @@
     return a === '-' ? a : 'RM ' + a;
   };
   Engine.formatPct = function (fraction, dp) {
-    var n = parseFloat(fraction);
+    var n = parseFloat(String(fraction == null ? '' : fraction).replace(/[,\s%]/g, ''));
     if (!isFinite(n)) return '-';
     return (n * 100).toFixed(dp == null ? 1 : dp) + '%';
   };
