@@ -68,7 +68,7 @@
       field('Financing Requested (RM)', 'pf-amount', p.amount, { fmt: 'money' }) +
       pfTenureField('pf-tenure', p.tenureMonths) +
       field('Profit Rate Deviation/Others (%)', 'pf-dev', p.deviationPct, { step: '0.01' }) +
-      '<div class="field"><label>Experian Risk Rating (from iScore)</label>' +
+      '<div class="field"><label>Experian Risk Rating</label>' +
       '<span class="readonly-val" id="pf-risk">-</span></div>' +
       '<div class="field"><label>Profit Rate (%) - calculated</label>' +
       '<span class="readonly-val" id="pf-rate-flat">-</span></div>' +
@@ -334,10 +334,8 @@ App.computePF = function () {
     out.innerHTML =
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Result</span>' +
-
-      '<span>' + (App.mode === 'pf' ? '' : '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>&nbsp;&nbsp;') +
-      '<span class="verdict ' + (r.newDSR > 0 && r.newDSR <= r.threshold ? 'ok' : 'fail') +
-      '">DSR ' + fmtPct(r.newDSR, DSR_DP) + '</span></span></div>' +
+      (App.mode === 'pf' ? '' : '<span><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></span>') +
+      '</div>' +
       ((r.flatRate == null && !r.deviationUsed)
         ? '<div class="notice">No matrix rate for this tenure / risk grade. Pick a tenure from ' +
           'the list (1-8 years), or enter a Profit Rate Deviation to price it manually.</div>' : '') +
@@ -390,9 +388,6 @@ App.computePF = function () {
       tile('Household', App.customerDetailsV2
         ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-') +
       '</div>' +
-      '<div class="v2-compare">Legacy Stress NDI (v1): <b>' + fmt(r.stressNdi) +
-      '</b> &nbsp;&middot;&nbsp; Revised Stress NDI (v2): <b>' + fmt(r.stressNdiV2) + '</b></div>' +
-      '</div>' +
 
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">PF Aggregated (without BT)</span></div>' +
@@ -403,8 +398,6 @@ App.computePF = function () {
       tile('PF Aggregated &#247; Net Income', App.computed.netIncome > 0
         ? fmtPct(r.pfAggregate.totalPF / App.computed.netIncome, DSR_DP) : '-') +
       '</div>' +
-      '<div class="v2-compare">Facilities counted: ' + esc(r.pfAggregate.facilities.join(', ')) +
-      ' &nbsp;&middot;&nbsp; no balance-transfer netting applied.</div>' +
       '</div>';
   };
 

@@ -155,6 +155,8 @@ App.renderCustomer = function () {
     var locked = !!c.fromExperian;
     var lockAttr = locked ? ' disabled' : '';
     var lockCls = locked ? 'readonly' : 'editable';
+    /* iScore comes from the report: lock it unless an application form was used. */
+    var iscoreLocked = locked && !c.fromAppForm && String(App.state.iScore || '').trim() !== '';
     var body =
       '<div class="grid c4">' +
 
@@ -174,8 +176,9 @@ App.renderCustomer = function () {
       '<span class="readonly-val" id="cust-reportdate">' + esc(App.state.reportDate || '-') + '</span></div>' +
       '<div class="field"><label>Experian iScore</label>' +
 
-      '<input class="editable" id="cust-iscore" type="text" inputmode="numeric" value="' +
-        esc(App.state.iScore) + '"></div>' +
+      '<input class="' + (iscoreLocked ? 'readonly' : 'editable') + '" id="cust-iscore" type="text" inputmode="numeric"' +
+        (iscoreLocked ? ' disabled title="From the Experian report - clear the report to edit"' : '') +
+        ' value="' + esc(App.state.iScore) + '"></div>' +
       '<div class="field"><label>Customer Class</label>' +
       '<span class="readonly-val" id="cust-cardtype">' + esc(c.cardType) + '</span></div>' +
       lastField +
@@ -980,10 +983,7 @@ App.renderCCRIS = function () {
 
       App.relinkBtList(s.ccris, s.bt);
       App.renderAll();
-      dzState('dz-experian', 'success',
-        'Extracted ' + res.records.length + ' CCRIS + ' + res.nlciRecords.length +
-        ' NLCI records' + (res.iScore != null ? ', iScore ' + res.iScore
-          : ' - this report has no iScore, key it in above'));
+      dzState('dz-experian', '', '');
     } catch (e) {
       dzState('dz-experian', 'error', 'Extraction failed: ' + esc(e.message) +
         ' - you can still key in the CCRIS rows manually below.');
@@ -1684,10 +1684,19 @@ App.renderCCRIS = function () {
         t.push(['OT (avg of months paid)', fmt(inc.avgOT)]);
         t.push(['EPF (pro-rated)', fmt(inc.average60EPF)]);
       }
+      var assumed = E.ndiV2 ? E.ndiV2.compute({
+        netIncome: c.netIncome, ndi: 0,
+        location: s.customer.workplaceLocation,
+        household: s.customer.householdSize
+      }) : null;
       t.push(['GROSS INCOME', fmt(c.grossIncome)]);
       t.push(['NET INCOME', fmt(c.netIncome)]);
+      t.push(['NET INCOME + ASSUMED INCREMENT',
+        assumed && assumed.applied ? fmt(assumed.assumedNetIncome) : '-']);
       tiles.innerHTML = t.map(function (x, i) {
-        var cls = x[0] === 'NET INCOME' ? ' good' : (x[0] === 'GROSS INCOME' ? ' accent' : '');
+        var cls = x[0] === 'NET INCOME' ? ' good'
+          : (x[0] === 'GROSS INCOME' ? ' accent'
+          : (x[0] === 'NET INCOME + ASSUMED INCREMENT' ? ' accent' : ''));
         return '<div class="tile' + cls + '"><div class="t-label">' + x[0] +
           '</div><div class="t-value">' + x[1] + '</div></div>';
       }).join('');

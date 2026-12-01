@@ -139,8 +139,7 @@
       '<option value="">Select</option>' + selected(bucketOptions, c.workplaceLocation) +
       '</select>' + otherField('cust-workplace-other', c.workplaceLocationOther, placeOther, 'City / area') +
       '</div>' +
-      '</div>' +
-      '<div class="hint" id="cust-policy-hint">' + hintText() + '</div>';
+      '</div>';
   }
 
   function summaryHtml() {
@@ -165,22 +164,6 @@
       '<button class="link-btn" id="appform-clear" type="button">clear</button></div>' +
       '<div class="appform-fields">' + esc(bits.join(' \u00b7 ')) + '</div>' +
       warnings;
-  }
-
-  function hintText() {
-    var c = App.state.customer;
-    if (!c.natureOfEmployment && !c.householdSize && !c.workplaceLocation) {
-      return c.fromAppForm
-        ? 'Captured from the application form where available - confirm each field.'
-        : 'Manual entry. Load an application form above to capture these automatically.';
-    }
-    var bits = [];
-    bits.push(c.fromAppForm ? 'Captured from application form' : 'Manual entry');
-    if (c.geoPostcode || c.workplaceLocation) {
-      var method = c.geoMethod ? ' (' + c.geoMethod + (c.geoConfidence ? ' \u00b7 ' + c.geoConfidence : '') + ')' : '';
-      bits.push('workplace resolved from postcode ' + (c.geoPostcode || '-') + method);
-    }
-    return bits.join(' \u00b7 ');
   }
 
   /* ---------------- apply the parsed form ---------------- */
