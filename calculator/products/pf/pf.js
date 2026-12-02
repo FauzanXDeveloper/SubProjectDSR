@@ -326,7 +326,19 @@ App.computePF = function () {
   }
 
   App.refreshPF = function () {
-    if (App.mode === 'pf-hf') { refreshPFList(); return; }
+    if (App.mode === 'pf-hf') {
+      var jointEnabled = !!(App.state.hfJoint.A.enabled || App.state.hfJoint.B.enabled);
+      if (!jointEnabled) {
+        /* Single applicant: the PF result renders inside the HF combined block. */
+        (App.state.pf.apps || []).forEach(function (pfApp, index) {
+          var cell = el('pf-out-' + index);
+          if (cell) cell.innerHTML = '';
+        });
+        return;
+      }
+      refreshPFList();
+      return;
+    }
     var out = el('pf-out');
     if (!out) return;
     var r = App.computePF();
@@ -410,6 +422,29 @@ App.computePF = function () {
         { label: 'Current DSR', value: fmtPct(r.currentDSR, DSR_DP) },
         { label: 'DSR Before BT', value: fmtPct(r.dsrBeforeBT, DSR_DP) },
         { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
+      ]
+    });
+  };
+
+  /* Used by the PF + HF combined view (single applicant). */
+  App.pfAppResultCardHtml = function (pfApp) {
+    var r = App.computePFApp(pfApp);
+    var net = r.personal.net || 0;
+    var currentDsr = net > 0 ? r.existing / net : 0;
+    var beforeBtDsr = net > 0 ? (r.existing + (App.computed.btTotal || 0) + r.instalment) / net : 0;
+
+    return App.resultBlocks.resultCard({
+      title: 'Personal Financing',
+      dsr: r.dsr,
+      threshold: r.threshold,
+      cards: [
+        { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Existing Commitment', value: fmt(r.existing) },
+        { label: 'New Commitment', value: fmt(r.newCommitment) },
+        { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(currentDsr, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(beforeBtDsr, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(r.dsr, DSR_DP) }
       ]
     });
   };

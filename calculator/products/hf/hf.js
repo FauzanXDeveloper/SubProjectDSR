@@ -1043,6 +1043,116 @@ App.computeHF = function () {
       '</div>';
   }
 
+  /* HF result card, reused by the HF panel and the PF + HF combined view. */
+  function hfResultCardHtml(r, s, title, showVerdict) {
+    var netIncome = (r.income && r.income.netIncome) || 0;
+    var ndi = netIncome - r.newCommitment;
+    var proposed = r.ctf !== 0 ? r.ctf : r.instalment;
+    var currentDSR = netIncome > 0 ? r.grandTotal / netIncome : 0;
+    var beforeBTDSR = netIncome > 0 ? (r.totalCommitment + proposed) / netIncome : 0;
+
+    return App.resultBlocks.resultCard({
+      title: title || 'Result',
+      dsr: r.newDSR,
+      threshold: r.threshold,
+      headRight: (showVerdict && r.verdict && App.mode !== 'hf')
+        ? '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>' : '',
+      cards: [
+        { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
+        { label: 'Existing Commitment', value: fmt(r.grandTotal) },
+        { label: 'New Commitment', value: fmt(r.newCommitment) },
+        { label: 'NDI', value: fmt(ndi), cls: ndi > 0 ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(currentDSR, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(beforeBTDSR, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
+      ]
+    });
+  }
+
+  function hfProposedFinancing(r, s) {
+    return r.isHOA
+      ? num(s.hf.hoa.t1.financing) + num(s.hf.hoa.t2.financing)
+      : num(s.hf.financing);
+  }
+
+  /* PF + HF with a single applicant: both results and the shared sections in one block. */
+  function pfHfCombinedHtml(r, s) {
+    var R = App.resultBlocks;
+    var computed = App.computed;
+    var pfApp = (s.pf.apps || [])[0];
+    if (!pfApp || !R) return '';
+
+    var pf = App.computePFApp(pfApp);
+    var pfResult = App.pfAppResultCardHtml ? App.pfAppResultCardHtml(pfApp) : '';
+    var hfResult = hfResultCardHtml(r, s, 'Home Financing', false);
+    var finBlock = financingBlock(r, s);
+
+    var net = (r.income && r.income.netIncome) || 0;
+    var proposedHf = r.ctf !== 0 ? r.ctf : r.instalment;
+    var combinedCommit = (computed.grandTotal || 0) + pf.instalment + proposedHf;
+    var uplift = (computed.stressTotal || 0) - (computed.totalCommitment || 0);
+    var stressCommit = combinedCommit + uplift;
+    var stressDsr = net > 0 ? stressCommit / net : 0;
+    var stressNdi = net - stressCommit;
+    var combinedNdi = net - combinedCommit;
+    var enh = E.ndiV2.compute({
+      netIncome: net,
+      ndi: combinedNdi,
+      location: s.customer.workplaceLocation,
+      household: s.customer.householdSize
+    });
+    var stressDsrV2 = enh.assumedNetIncome > 0 ? combinedCommit / enh.assumedNetIncome : 0;
+
+    var unsecCommit = Math.max(0,
+      (computed.unsecuredTotal || 0) + pf.instalment - (computed.btTotal || 0));
+    var unsecDsr = net > 0 ? unsecCommit / net : 0;
+    var unsecOutstanding = (computed.unsecuredOutstanding || 0) + num(pfApp.amount);
+
+    var hfAgg = E.assetAggregate.compute('hf', {
+      rows: s.ccris || [],
+      newAmount: hfProposedFinancing(r, s)
+    });
+
+    var v2Workplace = App.customerDetailsV2
+      ? (App.customerDetailsV2.workplaceLabel(s.customer.workplaceLocation) || '-') : '-';
+    var v2Household = App.customerDetailsV2
+      ? (App.customerDetailsV2.householdLabel(s.customer.householdSize) || '-') : '-';
+
+    return pfResult + hfResult +
+      R.stress({
+        old: { commit: stressCommit, ndi: stressNdi, dsr: stressDsr },
+        v2: {
+          applied: enh.applied,
+          assumedNetIncome: enh.assumedNetIncome,
+          stressNdi: enh.stressNdiV2,
+          stressDsr: stressDsrV2,
+          workplace: v2Workplace,
+          household: v2Household
+        }
+      }) +
+      R.unsecured({ outstanding: unsecOutstanding, dsr: unsecDsr }) +
+      R.aggregate({
+        title: 'PF Aggregated (Outstanding)',
+        short: 'PF',
+        existing: pf.pfAggregate.existingPF,
+        newAmount: pf.pfAggregate.newPF,
+        total: pf.pfAggregate.totalPF,
+        netIncome: net
+      }) +
+      R.aggregate({
+        title: 'HF Aggregated (Outstanding)',
+        short: 'HF',
+        existing: hfAgg.existing,
+        newAmount: hfAgg.newAmount,
+        total: hfAgg.total,
+        netIncome: net
+      }) +
+      '<div class="result-card">' +
+      '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
+      finBlock + '</div>';
+  }
+
   App.refreshHF = function () {
     var r = App.computeHF();
     var s = App.state;
@@ -1065,6 +1175,13 @@ App.computeHF = function () {
     var jointEnabled = !!(s.hfJoint.A.enabled || s.hfJoint.B.enabled);
     if (App.mode === 'hf-cc' && !jointEnabled) {
       if (out) out.innerHTML = '';
+      refreshHFPricing();
+      return;
+    }
+
+    /* In PF + HF with a single applicant both results render in one combined block here. */
+    if (App.mode === 'pf-hf' && !jointEnabled) {
+      if (out) out.innerHTML = pfHfCombinedHtml(r, s);
       refreshHFPricing();
       return;
     }
@@ -1117,23 +1234,7 @@ App.computeHF = function () {
       var unsecuredDsr = netIncome > 0 ? (App.computed.unsecuredTotal || 0) / netIncome : 0;
 
       out.innerHTML = incomeCard +
-        '<div class="result-card">' +
-        '<div class="rc-head"><span class="rc-title">Result</span>' +
-        (r.verdict && App.mode !== 'hf' ? '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>' : '') +
-        '</div>' +
-        '<div class="pf-summary">' +
-        R.hero({ dsr: r.newDSR, threshold: r.threshold, label: 'New DSR' }) +
-        R.cards([
-          { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
-          { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
-          { label: 'Existing Commitment', value: fmt(r.grandTotal) },
-          { label: 'New Commitment', value: fmt(r.newCommitment) },
-          { label: 'NDI', value: fmt(ndi), cls: ndi > 0 ? 'good' : 'accent' },
-          { label: 'Current DSR', value: fmtPct(currentDSR, DSR_DP) },
-          { label: 'DSR Before BT', value: fmtPct(beforeBTDSR, DSR_DP) },
-          { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
-        ]) +
-        '</div></div>' +
+        hfResultCardHtml(r, s, 'Result', true) +
         R.stress({
           old: { commit: stressCommit, ndi: stressNDI, dsr: stressDSR },
           v2: {
