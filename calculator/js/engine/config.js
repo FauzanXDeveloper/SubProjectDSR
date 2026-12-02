@@ -36,7 +36,9 @@
     hf: {
 
       normal: { band1Min: 3000, band1Thr: 0.70, band2Min: 5000, band2Thr: 0.80, band3Min: 16500, band3Thr: 0.85 },
-      bizman: { band2Min: 5000, band2Thr: 0.80, band3Min: 16500, band3Thr: 0.85 }
+      bizman: { band2Min: 5000, band2Thr: 0.80, band3Min: 16500, band3Thr: 0.85 },
+
+      aggregate: { facilities: ['HLFNNNPS', 'HLFNPRSR', 'HRPCNSCG', 'HRPCSCGD', 'HSLNFNCE'] }
     },
 
     unsecured: {
@@ -56,7 +58,9 @@
 
       dsrLow: 60, dsrMid: 70, dsrHigh: 75, dsrMidMin: 5000, dsrHighMin: 10000,
 
-      instalmentPct: 1
+      instalmentPct: 1,
+
+      aggregate: { facilities: ['CRDTCARD'] }
     },
 
     ccris: {

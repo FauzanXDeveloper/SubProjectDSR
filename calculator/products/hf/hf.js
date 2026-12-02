@@ -976,21 +976,20 @@ App.computeHF = function () {
       var stressNDI = netIncome - stressCommit;
       var stressDSRV2 = enh.assumedNetIncome > 0 ? r.newCommitment / enh.assumedNetIncome : 0;
 
-      var stressCard =
-        '<div class="result-card stress">' +
-        '<div class="rc-head"><span class="rc-title">Stress Test (requirement)</span></div>' +
-        '<div class="subhead">Old stress test (v1)</div>' +
-        '<div class="tile-grid">' +
-        tile('Stress Test Combined Instalment', fmt(stressCommit)) +
-        tile('Stress NDI', fmt(stressNDI)) +
-        tile('Stress DSR', fmtPct(stressDSR, DSR_DP)) +
-        '</div>' +
-        '<div class="subhead">New stress test (v2)</div>' +
-        '<div class="tile-grid">' +
-        tile('Net Income with Assumed Increment', fmt(enh.assumedNetIncome)) +
-        tile('Stress NDI (v2)', fmt(enh.stressNdiV2), enh.applied ? 'accent' : '') +
-        tile('Stress DSR (v2)', enh.applied ? fmtPct(stressDSRV2, DSR_DP) : '-') +
-        '</div></div>';
+      var R = App.resultBlocks;
+      var v2Workplace = App.customerDetailsV2
+        ? (App.customerDetailsV2.workplaceLabel(s.customer.workplaceLocation) || '-') : '-';
+      var v2Household = App.customerDetailsV2
+        ? (App.customerDetailsV2.householdLabel(s.customer.householdSize) || '-') : '-';
+
+      var proposedFinancing = r.isHOA
+        ? num(s.hf.hoa.t1.financing) + num(s.hf.hoa.t2.financing)
+        : num(s.hf.financing);
+      var hfAggregate = E.assetAggregate.compute('hf', {
+        rows: s.ccris,
+        newAmount: proposedFinancing
+      });
+      var unsecuredDsr = netIncome > 0 ? (App.computed.unsecuredTotal || 0) / netIncome : 0;
 
       out.innerHTML = incomeCard +
         '<div class="result-card">' +
@@ -1007,21 +1006,45 @@ App.computeHF = function () {
         '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
         finBlock + '</div>' +
         '<div class="result-card">' +
-        '<div class="rc-head"><span class="rc-title">DSR Summary</span>' +
+        '<div class="rc-head"><span class="rc-title">Result</span>' +
         (r.verdict && App.mode !== 'hf' ? '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>' : '') +
         '</div>' +
-        gauge(r.newDSR, r.threshold || 0.0001) +
-        '<div class="tile-grid" style="margin-top:10px">' +
-        tile('Monthly Installment', fmt(r.instalment)) +
-        tile('Monthly CTF Installment', fmt(r.ctf)) +
-        tile('New Commitment', fmt(r.newCommitment)) +
-        tile('NDI', fmt(ndi), ndi > 0 ? 'good' : 'accent') +
-        tile('Current DSR', fmtPct(currentDSR, DSR_DP)) +
-        tile('DSR Before BT', fmtPct(beforeBTDSR, DSR_DP)) +
-        tile('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
-        tile('Cost of Living Factor', enh.applied ? (enh.costPct).toFixed(4) + '%' : '-') +
+        '<div class="pf-summary">' +
+        R.hero({ dsr: r.newDSR, threshold: r.threshold, label: 'New DSR' }) +
+        R.cards([
+          { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+          { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
+          { label: 'Existing Commitment', value: fmt(r.grandTotal) },
+          { label: 'New Commitment', value: fmt(r.newCommitment) },
+          { label: 'NDI', value: fmt(ndi), cls: ndi > 0 ? 'good' : 'accent' },
+          { label: 'Current DSR', value: fmtPct(currentDSR, DSR_DP) },
+          { label: 'DSR Before BT', value: fmtPct(beforeBTDSR, DSR_DP) },
+          { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
+        ]) +
         '</div></div>' +
-        stressCard;
+        R.stress({
+          old: { commit: stressCommit, ndi: stressNDI, dsr: stressDSR },
+          v2: {
+            applied: enh.applied,
+            assumedNetIncome: enh.assumedNetIncome,
+            stressNdi: enh.stressNdiV2,
+            stressDsr: stressDSRV2,
+            workplace: v2Workplace,
+            household: v2Household
+          }
+        }) +
+        R.unsecured({
+          outstanding: App.computed.unsecuredOutstanding || 0,
+          dsr: unsecuredDsr
+        }) +
+        R.aggregate({
+          title: 'HF Aggregated (Outstanding)',
+          short: 'HF',
+          existing: hfAggregate.existing,
+          newAmount: hfAggregate.newAmount,
+          total: hfAggregate.total,
+          netIncome: netIncome
+        });
     }
     refreshHFPricing();
   };

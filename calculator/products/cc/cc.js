@@ -245,41 +245,67 @@ function ccCardResultHtml(rc) {
     var rgLabel = cardRG
       ? cardRG
       : (App.state.iScore ? 'Below RG5' : '-');
+    var c = App.computed;
+    var R = App.resultBlocks;
+    var currentDSR = c.netIncome > 0 ? c.grandTotal / c.netIncome : 0;
+    var instalment = a.monthlyInstallment;
+
+    var stressCommit = c.grandTotal + instalment + (c.stressTotal - c.totalCommitment);
+    var stressDsr = c.netIncome > 0 ? stressCommit / c.netIncome : 0;
+    var stressNdi = c.netIncome - stressCommit;
+    var stressDsrV2 = r.assumedNetIncome > 0 ? r.afterBT.newCommitment / r.assumedNetIncome : 0;
+
+    var ccAggregate = E.assetAggregate.compute('cc', {
+      rows: App.state.ccris,
+      newAmount: a.maxCreditLimit
+    });
+    var unsecuredOutstanding = (c.unsecuredOutstanding || 0) + a.maxCreditLimit;
+    var unsecuredDsr = c.netIncome > 0 ? (c.unsecuredTotal || 0) / c.netIncome : 0;
+
+    var v2Workplace = App.customerDetailsV2
+      ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-';
+    var v2Household = App.customerDetailsV2
+      ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-';
+
     out.innerHTML =
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Result' + (App.state.cc.useProposed ? ' (proposed limit)' : '') + '</span>' +
       (App.mode === 'cc' ? '' : '<span><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></span>') +
       '</div>' +
-      gauge(r.afterBT.dsr, r.threshold) +
-      '<div class="tile-grid" style="margin-top:10px">' +
-      tile('Credit Card Risk Grade', rgLabel, 'accent') +
-      tile('Max Credit Limit', fmt(a.maxCreditLimit), 'accent') +
-      tile('Card Monthly Instalment (1%)', fmt(a.monthlyInstallment)) +
+      '<div class="pf-summary">' +
+      R.hero({ dsr: r.afterBT.dsr, threshold: r.threshold, label: 'New DSR' }) +
+      R.cards([
+        { label: 'Credit Card Risk Grade', value: rgLabel, cls: 'accent' },
+        { label: 'Max Credit Limit', value: fmt(a.maxCreditLimit), cls: 'accent' },
+        { label: 'Card Instalment (1%)', value: fmt(instalment) },
+        { label: 'Existing Commitment', value: fmt(c.grandTotal) },
+        { label: 'New Commitment', value: fmt(r.afterBT.newCommitment) },
+        { label: 'NDI', value: fmt(r.afterBT.ndi), cls: r.afterBT.ndi > 0 ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(currentDSR, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(r.beforeBT.dsr, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(r.afterBT.dsr, DSR_DP) }
+      ]) +
       '</div></div>' +
-      '<div class="result-card">' +
-      '<div class="rc-head"><span class="rc-title">Before vs After Balance Transfer</span></div>' +
-      '<div class="tile-grid">' +
-      tile('New Commitment (before BT)', fmt(r.beforeBT.newCommitment)) +
-      tile('New DSR (before BT)', fmtPct(r.beforeBT.dsr, DSR_DP)) +
-      tile('NDI (before BT)', fmt(r.beforeBT.ndi)) +
-      tile('New Commitment (after BT)', fmt(r.afterBT.newCommitment)) +
-      tile('New DSR (after BT)', fmtPct(r.afterBT.dsr, DSR_DP)) +
-      tile('NDI (after BT)', fmt(r.afterBT.ndi), r.afterBT.ndi > 0 ? 'good' : 'accent') +
-      '</div></div>' +
-      '<div class="result-card v2">' +
-      '<div class="rc-head"><span class="rc-title">NDI Enhancement (v2)</span>' +
-      '<span class="v2-chip">NEW</span></div>' +
-      (r.enh.applied ? '' :
-        '<div class="notice">Set Workplace Location and Number of Household in Step A to ' +
-        'calculate the v2 figures.</div>') +
-      '<div class="tile-grid">' +
-      tile('Net Income with Assumed Increment', fmt(r.assumedNetIncome)) +
-      tile('Revised Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
-      tile('Workplace Location', App.customerDetailsV2
-        ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-') +
-      tile('Household', App.customerDetailsV2
-        ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-') +
-      '</div></div>';
+      R.stress({
+        old: { commit: stressCommit, ndi: stressNdi, dsr: stressDsr },
+        v2: {
+          applied: r.enh.applied,
+          assumedNetIncome: r.assumedNetIncome,
+          stressNdi: r.stressNdiV2,
+          stressDsr: stressDsrV2,
+          workplace: v2Workplace,
+          household: v2Household
+        }
+      }) +
+      R.unsecured({ outstanding: unsecuredOutstanding, dsr: unsecuredDsr }) +
+      R.aggregate({
+        title: 'Credit Card Aggregated (Outstanding)',
+        short: 'Card',
+        existing: ccAggregate.existing,
+        newAmount: ccAggregate.newAmount,
+        total: ccAggregate.total,
+        netIncome: c.netIncome
+      });
   };
 
   App.registerProduct({

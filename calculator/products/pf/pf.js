@@ -233,6 +233,7 @@ App.computePF = function () {
       enh: enh,
       assumedNetIncome: enh.assumedNetIncome,
       stressNdiV2: enh.stressNdiV2,
+      stressDsrV2: enh.assumedNetIncome > 0 ? newCommitment / enh.assumedNetIncome : 0,
       costPct: enh.costPct,
       pfAggregate: pfAgg
     };
@@ -301,6 +302,7 @@ App.computePF = function () {
       enh: enh,
       assumedNetIncome: enh.assumedNetIncome,
       stressNdiV2: enh.stressNdiV2,
+      stressDsrV2: enh.assumedNetIncome > 0 ? newCommitment / enh.assumedNetIncome : 0,
       costPct: enh.costPct,
       pfAggregate: pfAgg
     };
@@ -340,90 +342,50 @@ App.computePF = function () {
     if (eprEl) eprEl.textContent = r.eprRate != null
       ? 'EPR - ' + (r.eprRate * 100).toFixed(2) + '%' : '-';
 
-    function pfCard(label, value, cls) {
-      return '<div class="pf-card' + (cls ? ' ' + cls : '') + '"><span>' + label +
-        '</span><b>' + value + '</b></div>';
-    }
+    var R = App.resultBlocks;
+    var computed = App.computed;
+    var v2Workplace = App.customerDetailsV2
+      ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-';
+    var v2Household = App.customerDetailsV2
+      ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-';
 
     out.innerHTML =
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Result</span>' +
       (App.mode === 'pf' ? '' : '<span><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></span>') +
       '</div>' +
-      ((r.flatRate == null && !r.deviationUsed)
-        ? '<div class="notice">No matrix rate for this tenure / risk grade. Pick a tenure from ' +
-          'the list (1-8 years), or enter a Profit Rate Deviation to price it manually.</div>' : '') +
       '<div class="pf-summary">' +
-      '<div class="pf-hero">' +
-      '<div class="pf-hero-main">' +
-      '<div class="pf-hero-label">New DSR</div>' +
-      '<div class="pf-hero-value">' + fmtPct(r.newDSR, DSR_DP) + '</div>' +
-      '<div class="pf-hero-note">Threshold ' + fmtPct(r.threshold, 0) + '</div>' +
-      '</div>' +
-      '<div class="pf-hero-meter">' +
-      '<div class="gauge"><div class="fill' + (r.newDSR > r.threshold ? ' over' : '') +
-      '" style="width:' + Math.min(100, Math.max(0, r.newDSR * 100)) + '%"></div></div>' +
-      '<div class="pf-hero-note">' +
-      (r.newDSR > r.threshold ? 'Above threshold' : 'Within threshold') + '</div>' +
-      '</div>' +
-      '</div>' +
-      '<div class="pf-cards">' +
-      pfCard('Monthly Instalment', fmt(r.instalment), 'accent') +
-      pfCard('Existing Commitment', fmt(App.computed.grandTotal)) +
-      pfCard('New Commitment', fmt(r.newCommitment)) +
-      pfCard('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
-      pfCard('Current DSR', fmtPct(r.currentDSR, DSR_DP)) +
-      pfCard('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
-      pfCard('DSR Before BT', fmtPct(r.dsrBeforeBT, DSR_DP)) +
-      '</div>' +
+      R.hero({ dsr: r.newDSR, threshold: r.threshold, label: 'New DSR' }) +
+      R.cards([
+        { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Existing Commitment', value: fmt(computed.grandTotal) },
+        { label: 'New Commitment', value: fmt(r.newCommitment) },
+        { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(r.currentDSR, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(r.dsrBeforeBT, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
+      ]) +
       '</div></div>' +
-      '<div class="result-card stress">' +
-      '<div class="rc-head"><span class="rc-title">Interest-Rate Stress Test (floating-rate lines)</span>' +
-      '<span><span class="verdict ' + vClass(r.stressVerdict) + '">' + vLabel(r.stressVerdict) + '</span>' +
-      (App.computed.stressTotal > App.computed.totalCommitment
-        ? '<span class="verdict warn" style="margin-left:8px">Stress uplift ' +
-          fmt(App.computed.stressTotal - App.computed.totalCommitment) + '</span>'
-        : '') +
-      '</span></div>' +
-      '<div class="tile-grid">' +
-      tile('Stress Test Combined Instalment', fmt(r.stressCommit)) +
-      tile('Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)) +
-      tile('Stress Test DSR (%)', fmtPct(r.stressDSR, DSR_DP)) +
-      '</div></div>' +
-
-      '<div class="result-card">' +
-      '<div class="rc-head"><span class="rc-title">Unsecured Exposure</span></div>' +
-      '<div class="tile-grid">' +
-      tile('Unsecured Outstanding', fmt(r.unsecOutstanding)) +
-      tile('New DSR Unsecured (%)', fmtPct(r.unsecDSR, DSR_DP)) +
-      '</div></div>' +
-
-      /* ---------- v2 enhancement (additive) ---------- */
-      '<div class="result-card v2">' +
-      '<div class="rc-head"><span class="rc-title">NDI Enhancement (v2)</span>' +
-      '<span class="v2-chip">NEW</span></div>' +
-      (r.enh.applied ? '' :
-        '<div class="notice">Set Workplace Location and Number of Household in Step A to ' +
-        'calculate the v2 figures. The legacy NDI and stress test above are unchanged.</div>') +
-      '<div class="tile-grid">' +
-      tile('Net Income with Assumed Increment', fmt(r.assumedNetIncome)) +
-      tile('Revised Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
-      tile('Workplace Location', App.customerDetailsV2
-        ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-') +
-      tile('Household', App.customerDetailsV2
-        ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-') +
-      '</div>' +
-
-      '<div class="result-card">' +
-      '<div class="rc-head"><span class="rc-title">PF Aggregated (Outstanding)</span></div>' +
-      '<div class="tile-grid">' +
-      tile('Existing PF', fmt(r.pfAggregate.existingPF)) +
-      tile('New PF (this application)', fmt(r.pfAggregate.newPF)) +
-      tile('PF Aggregated', fmt(r.pfAggregate.totalPF), 'accent') +
-      tile('PF Aggregated &#247; Net Income (months)', App.computed.netIncome > 0
-        ? (r.pfAggregate.totalPF / App.computed.netIncome).toFixed(2) + 'x' : '-') +
-      '</div>' +
-      '</div>';
+      R.stress({
+        old: { commit: r.stressCommit, ndi: r.stressNdi, dsr: r.stressDSR },
+        v2: {
+          applied: r.enh.applied,
+          assumedNetIncome: r.assumedNetIncome,
+          stressNdi: r.stressNdiV2,
+          stressDsr: r.stressDsrV2,
+          workplace: v2Workplace,
+          household: v2Household
+        }
+      }) +
+      R.unsecured({ outstanding: r.unsecOutstanding, dsr: r.unsecDSR }) +
+      R.aggregate({
+        title: 'PF Aggregated (Outstanding)',
+        short: 'PF',
+        existing: r.pfAggregate.existingPF,
+        newAmount: r.pfAggregate.newPF,
+        total: r.pfAggregate.totalPF,
+        netIncome: computed.netIncome
+      });
   };
 
   App.registerProduct({
