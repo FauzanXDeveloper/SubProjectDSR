@@ -340,9 +340,9 @@ App.computePF = function () {
     if (eprEl) eprEl.textContent = r.eprRate != null
       ? 'EPR - ' + (r.eprRate * 100).toFixed(2) + '%' : '-';
 
-    function fact(label, value, cls) {
-      return '<div><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' +
-        value + '</dd></div>';
+    function pfCard(label, value, cls) {
+      return '<div class="pf-card' + (cls ? ' ' + cls : '') + '"><span>' + label +
+        '</span><b>' + value + '</b></div>';
     }
 
     out.innerHTML =
@@ -355,21 +355,27 @@ App.computePF = function () {
           'the list (1-8 years), or enter a Profit Rate Deviation to price it manually.</div>' : '') +
       '<div class="pf-summary">' +
       '<div class="pf-hero">' +
+      '<div class="pf-hero-main">' +
       '<div class="pf-hero-label">New DSR</div>' +
       '<div class="pf-hero-value">' + fmtPct(r.newDSR, DSR_DP) + '</div>' +
-      '<div class="gauge"><div class="fill' + (r.newDSR > r.threshold ? ' over' : '') +
-      '" style="width:' + Math.min(100, Math.max(0, r.newDSR * 100)) + '%"></div></div>' +
       '<div class="pf-hero-note">Threshold ' + fmtPct(r.threshold, 0) + '</div>' +
       '</div>' +
-      '<dl class="pf-facts">' +
-      fact('Monthly Instalment', fmt(r.instalment), 'accent') +
-      fact('Existing Commitment', fmt(App.computed.grandTotal)) +
-      fact('New Commitment', fmt(r.newCommitment)) +
-      fact('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
-      fact('Current DSR', fmtPct(r.currentDSR, DSR_DP)) +
-      fact('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
-      fact('DSR Before BT', fmtPct(r.dsrBeforeBT, DSR_DP)) +
-      '</dl>' +
+      '<div class="pf-hero-meter">' +
+      '<div class="gauge"><div class="fill' + (r.newDSR > r.threshold ? ' over' : '') +
+      '" style="width:' + Math.min(100, Math.max(0, r.newDSR * 100)) + '%"></div></div>' +
+      '<div class="pf-hero-note">' +
+      (r.newDSR > r.threshold ? 'Above threshold' : 'Within threshold') + '</div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="pf-cards">' +
+      pfCard('Monthly Instalment', fmt(r.instalment), 'accent') +
+      pfCard('Existing Commitment', fmt(App.computed.grandTotal)) +
+      pfCard('New Commitment', fmt(r.newCommitment)) +
+      pfCard('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
+      pfCard('Current DSR', fmtPct(r.currentDSR, DSR_DP)) +
+      pfCard('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
+      pfCard('DSR Before BT', fmtPct(r.dsrBeforeBT, DSR_DP)) +
+      '</div>' +
       '</div></div>' +
       '<div class="result-card stress">' +
       '<div class="rc-head"><span class="rc-title">Interest-Rate Stress Test (floating-rate lines)</span>' +

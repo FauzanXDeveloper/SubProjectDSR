@@ -5,6 +5,8 @@
   --d-panel-2: #1C2C46;
   --d-cyan: #38BDF8;
   --d-track: #22344E;
+  --card-line: rgba(255,255,255,.08);
+  --card-border: rgba(255,255,255,.10);
 
   /* ---------------- app tokens (css/styles.css) ---------------- */
   --bg: #0E1826;
@@ -13,15 +15,15 @@
   --ink: #FFFFFF;
   --dark: #FFFFFF;
   --muted: #D5E1F0;
-  --border: #FFFFFF;
-  --border-strong: #FFFFFF;
+  --border: rgba(255,255,255,.16);
+  --border-strong: rgba(255,255,255,.45);
   --primary: #4F8DE8;
   --accent: #F0655C;
   --gold: #E3B341;
   --editable: var(--d-panel-2);
   --editable-border: var(--border);
   --readonly: #16273C;
-  --readonly-border: #FFFFFF;
+  --readonly-border: rgba(255,255,255,.30);
   --override: var(--d-panel-2);
   --override-border: var(--border);
   --ok: #34C793;

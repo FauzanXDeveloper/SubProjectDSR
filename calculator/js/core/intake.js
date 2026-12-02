@@ -1046,7 +1046,7 @@ App.renderCCRIS = function () {
       body += s.income.normalMode === 'EPF' ? renderEPFForm(locked) : renderManualForm(locked);
     }
 
-    body += '<div class="subhead">Recognised Income</div><div class="inc-summary" id="income-tiles"></div>';
+    body += '<div class="subhead">Recognised Income</div><div class="inc-grid" id="income-tiles"></div>';
 
     if (isHF && App.hfJointStepCHtml) {
       body += App.hfJointStepCHtml('A') + App.hfJointStepCHtml('B');
@@ -1704,7 +1704,7 @@ App.renderCCRIS = function () {
         var cls = x[0] === 'NET INCOME' ? ' inc-net'
           : (x[0] === 'GROSS INCOME' ? ' inc-total'
           : (x[0] === 'NET INCOME + ASSUMED INCREMENT' ? ' inc-assumed' : ''));
-        return '<div class="inc-row' + cls + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>';
+        return '<div class="inc-card' + cls + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>';
       }).join('');
     }
 
