@@ -993,19 +993,6 @@ App.computeHF = function () {
 
       out.innerHTML = incomeCard +
         '<div class="result-card">' +
-        '<div class="rc-head"><span class="rc-title">Commitments</span></div>' +
-        '<div class="tile-grid">' +
-        r.perApplicant.map(function (p) {
-          return tile(p.label, fmt(p.l57));
-        }).join('') +
-        tile('Total CCRIS', fmt(r.totalCommitment)) +
-        tile('Deduct BT &amp; PF Settlement', fmt(r.btTotal)) +
-        tile('Grand Total Commitment', fmt(r.grandTotal), 'accent') +
-        '</div></div>' +
-        '<div class="result-card">' +
-        '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
-        finBlock + '</div>' +
-        '<div class="result-card">' +
         '<div class="rc-head"><span class="rc-title">Result</span>' +
         (r.verdict && App.mode !== 'hf' ? '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>' : '') +
         '</div>' +
@@ -1044,7 +1031,10 @@ App.computeHF = function () {
           newAmount: hfAggregate.newAmount,
           total: hfAggregate.total,
           netIncome: netIncome
-        });
+        }) +
+        '<div class="result-card">' +
+        '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
+        finBlock + '</div>';
     }
     refreshHFPricing();
   };
