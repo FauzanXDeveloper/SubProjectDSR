@@ -1062,3 +1062,6 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   .pf-inputs { grid-template-columns: 1fr; }
   .pf-hero { grid-template-columns: 1fr; gap: 10px; }
 }
+
+.pf-app-pricing { margin-top: 8px; }
+

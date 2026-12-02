@@ -52,6 +52,11 @@
           pfTenureField('pf-tenure-' + i, a.tenureMonths, 'data-pf="tenureMonths"') +
           '<div class="field"><label>Profit Rate Deviation/Others (%)</label><input class="editable" data-pf="deviationPct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.deviationPct) + '"></div>' +
           '</div>' +
+          '<div class="grid c3 pf-app-pricing">' +
+          '<div class="field"><label>Risk Rating</label><span class="readonly-val" id="pf-app-risk-' + i + '">-</span></div>' +
+          '<div class="field"><label>Profit Rate</label><span class="readonly-val" id="pf-app-rate-' + i + '">-</span></div>' +
+          '<div class="field"><label>EPR</label><span class="readonly-val" id="pf-app-epr-' + i + '">-</span></div>' +
+          '</div>' +
           '<div id="pf-out-' + i + '"></div>' +
           '</div>';
       }).join('');
@@ -108,10 +113,20 @@
       '</div>';
   }
 
-  function refreshPFList() {
+  function refreshPFList(showResults) {
     (App.state.pf.apps || []).forEach(function (a, i) {
+      var r = App.computePFApp(a);
+      var labels = pfRateLabels(r);
+
+      var riskEl = el('pf-app-risk-' + i);
+      if (riskEl) riskEl.textContent = labels.risk;
+      var rateEl = el('pf-app-rate-' + i);
+      if (rateEl) rateEl.textContent = labels.rate;
+      var eprEl = el('pf-app-epr-' + i);
+      if (eprEl) eprEl.textContent = labels.epr;
+
       var cell = el('pf-out-' + i);
-      if (cell) cell.innerHTML = pfAppResultHtml(App.computePFApp(a));
+      if (cell) cell.innerHTML = showResults === false ? '' : pfAppResultHtml(r);
     });
   }
 
@@ -328,15 +343,8 @@ App.computePF = function () {
   App.refreshPF = function () {
     if (App.mode === 'pf-hf') {
       var jointEnabled = !!(App.state.hfJoint.A.enabled || App.state.hfJoint.B.enabled);
-      if (!jointEnabled) {
-        /* Single applicant: the PF result renders inside the HF combined block. */
-        (App.state.pf.apps || []).forEach(function (pfApp, index) {
-          var cell = el('pf-out-' + index);
-          if (cell) cell.innerHTML = '';
-        });
-        return;
-      }
-      refreshPFList();
+      /* Single applicant: pricing still shows, the result renders in the HF combined block. */
+      refreshPFList(jointEnabled);
       return;
     }
     var out = el('pf-out');
