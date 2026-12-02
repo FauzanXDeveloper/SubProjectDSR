@@ -165,7 +165,7 @@ App.computePF = function () {
     }
 
     var instalment = (rateFrac != null)
-      ? Math.round(E.flatInstalment(amount, rateFrac, months)) : 0;
+      ? Math.ceil(E.flatInstalment(amount, rateFrac, months)) : 0;
     var newInst = instalment;
     var newCommitment = c.grandTotal + newInst;
     var ndi = c.netIncome - newCommitment;
@@ -252,7 +252,7 @@ App.computePF = function () {
       gate = E.VERDICT.NOT_ELIGIBLE;
     }
 
-    var instalment = (rateFrac != null) ? Math.round(E.flatInstalment(amount, rateFrac, months)) : 0;
+    var instalment = (rateFrac != null) ? Math.ceil(E.flatInstalment(amount, rateFrac, months)) : 0;
     var existing = applicantExisting(pfApp.applicant);
     var newCommitment = existing + instalment;
     var dsr = pers.net > 0 ? newCommitment / pers.net : 0;
