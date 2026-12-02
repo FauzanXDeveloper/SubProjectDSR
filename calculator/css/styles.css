@@ -729,9 +729,6 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   background: transparent; border-radius: 6px; padding: 0;
 }
 .brand-logo img { height: 32px; width: auto; display: block; }
-.layout.sidebar-collapsed .brand-logo {
-  background: #fff; padding: 4px;
-}
 
 /* ---------------- persistent on-screen footer ---------------- */
 .app-foot {

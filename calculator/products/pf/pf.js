@@ -231,7 +231,7 @@ App.computePF = function () {
     });
 
     return {
-      riskGrade: riskGrade, product: rates.product,
+      riskGrade: riskGrade, iScore: s.iScore, product: rates.product,
       flatRate: rates.flat, eprRate: rates.epr,
       deviationUsed: deviation > 0, rateFrac: rateFrac,
       gate: gate, instalment: instalment,
