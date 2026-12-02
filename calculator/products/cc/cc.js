@@ -1,4 +1,4 @@
-/* ---------------- credit card ---------------- */
+﻿/* ---------------- credit card ---------------- */
 
 (function () {
   'use strict';
@@ -222,7 +222,7 @@ function ccCardResultHtml(rc) {
       tile('Existing Commitment', fmt(rc.existing)) +
       tile('New DSR', fmtPct(rc.dsr, DSR_DP)) +
       tile('NDI', fmt(rc.ndi), rc.ndi > 0 ? 'good' : 'accent') +
-      tile('Assumed Net Income (v2)', fmt(rc.assumedNetIncome)) +
+      tile('Net Income Increament (v2)', fmt(rc.assumedNetIncome)) +
       tile('Stress NDI (v2)', fmt(rc.stressNdiV2), rc.enh.applied ? 'accent' : '') +
       '</div>';
   }

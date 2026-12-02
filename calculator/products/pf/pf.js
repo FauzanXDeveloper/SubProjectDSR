@@ -102,7 +102,7 @@
       tile('Existing Commitment', fmt(r.existing)) +
       tile('New DSR', fmtPct(r.dsr, DSR_DP)) +
       tile('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
-      tile('Assumed Net Income (v2)', fmt(r.assumedNetIncome)) +
+      tile('Net Income Increament (v2)', fmt(r.assumedNetIncome)) +
       tile('Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
       tile('PF Aggregated (Outstanding)', fmt(r.pfAggregate.totalPF)) +
       '</div>';

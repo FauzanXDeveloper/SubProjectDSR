@@ -196,12 +196,7 @@ function hfJointCCRISRows(a, k) {
     var d = epf.deductions;
 
     var rate = num(epf.epfRatePct) || 11;
-    return '<div class="dropzone" id="dz-hfjinc-' + k + '">' +
-      '<div class="dz-title">EPF / KWSP statement</div>' +
-      '<div class="dz-sub">Drop or click &middot; one or more EPF statements</div>' +
-      '<input type="file" id="file-hfjinc-' + k + '" accept=".pdf" multiple style="display:none"></div>' +
-      '<div id="dz-hfjinc-' + k + '-msg"></div>' +
-      '<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>#</th><th>Month</th><th>Caruman Ahli</th><th>Implied Income (@' + esc(rate) + '%)</th></tr></thead>' +
+    return '<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>#</th><th>Month</th><th>Caruman Ahli</th><th>Implied Income (@' + esc(rate) + '%)</th></tr></thead>' +
       '<tbody data-hfjepf="' + k + '">' + rows + '</tbody></table></div>' +
       '<div class="subhead">Deductions</div>' +
       '<div class="grid c4">' +
@@ -287,7 +282,13 @@ function hfJointCCRISRows(a, k) {
       var editOn = !!App.hfJointIncomeEdit[k];
       var docMode = a.incomeSource === 'DOC' && mode === 'EPF';
       var locked = docMode && !editOn;
-      incomeBody =
+      var jointDropzone =
+        '<div class="dropzone" id="dz-hfjinc-' + k + '">' +
+        '<div class="dz-title">Income documents - Joint Applicant ' + k + '</div>' +
+        '<div class="dz-sub">Drop or click &middot; payslip or EPF statement</div>' +
+        '<input type="file" id="file-hfjinc-' + k + '" accept=".pdf" multiple style="display:none"></div>' +
+        '<div id="dz-hfjinc-' + k + '-msg"></div>';
+      incomeBody = jointDropzone +
         (docMode
           ? '<div class="income-toolbar"><span class="income-src-note">Imported from EPF statement' +
             (locked ? ' - locked' : ' - editing') + '</span>' +
@@ -546,9 +547,125 @@ function hfJointCCRISRows(a, k) {
     });
 
     App.bindDropzone('dz-hfjinc-' + k, 'file-hfjinc-' + k, function (files) {
-      handleHFJointEPF(k, files);
+      handleHFJointIncome(k, files);
     }, true);
   };
+
+  /* Joint applicant income: one dropzone for payslips or EPF statements. */
+  async function handleHFJointIncome(k, files) {
+    var list = files || [];
+    var pdfs = list.filter(function (f) { return /\.pdf$/i.test(f.name); });
+    if (!pdfs.length) {
+      App.dzState('dz-hfjinc-' + k, 'success',
+        list.length + ' file(s) attached - PDF payslips and EPF statements are parsed locally.');
+      return;
+    }
+
+    var epfFiles = [];
+    for (var i = 0; i < pdfs.length; i++) {
+      var candidate = pdfs[i];
+      var looksEPF = /epf|kwsp/i.test(candidate.name);
+      if (!looksEPF && E.pdfAvailable()) {
+        try {
+          looksEPF = E.isEPFStatementRows(await E.extractTextRows(candidate));
+        } catch (ignore) { }
+      }
+      if (looksEPF) epfFiles.push(candidate);
+    }
+
+    if (epfFiles.length) {
+      await handleHFJointEPF(k, epfFiles);
+      return;
+    }
+    await handleHFJointPayslips(k, pdfs);
+  }
+
+  function blankJointMonth() {
+    return { monthLabel: '', basic: '', fixedAllowance: '', fixedAllowanceDesc: '',
+      other: '', commission: '', ot: '', epf: '', pcb: '', socso: '',
+      otherDeduction: '', edited: false };
+  }
+
+  async function handleHFJointPayslips(k, files) {
+    var a = App.state.hfJoint[k];
+    App.dzState('dz-hfjinc-' + k, 'loading', 'Reading ' + files.length + ' payslip(s) ...');
+    try {
+      var parsed = [];
+      for (var i = 0; i < files.length; i++) {
+        parsed.push({ name: files[i].name, data: await E.extractPayslip(files[i]) });
+      }
+
+      var allDated = parsed.every(function (p) {
+        return p.data.monthIndex != null && p.data.year != null;
+      });
+      if (allDated) {
+        parsed.sort(function (x, y) {
+          return (x.data.year * 12 + x.data.monthIndex) - (y.data.year * 12 + y.data.monthIndex);
+        });
+      }
+
+      var recognised = parsed.filter(function (p) { return !E.payslipEmpty(p.data); });
+      if (!recognised.length) {
+        App.dzState('dz-hfjinc-' + k, 'error',
+          'No income figures could be read from the payslip PDF(s) - key the months in manually.');
+        return;
+      }
+
+      var errors = [];
+      recognised.forEach(function (p) {
+        var mismatch = App.identityMismatch(p.data.employeeName, p.data.ic, a.name, a.ic);
+        if (!mismatch && a.epf && (a.epf.holderName || a.epf.holderIC)) {
+          mismatch = App.identityMismatch(p.data.employeeName, p.data.ic,
+            a.epf.holderName, a.epf.holderIC);
+        }
+        if (mismatch) errors.push(p.name + ': ' + mismatch.replace(/\n/g, '; '));
+      });
+      if (errors.length) {
+        App.modal.alert(errors.join('\n') + '\n\nNothing was loaded. Attach payslips belonging to ' +
+          'Joint Applicant ' + k + '.', { type: 'error', title: 'Payslip rejected' });
+        App.dzState('dz-hfjinc-' + k, 'error', 'Payslip rejected - ' +
+          esc(errors.join(' | ')) + '. Nothing was loaded.');
+        return;
+      }
+
+      var use = recognised.slice(-6);
+      a.incomeMode = 'MANUAL';
+      a.incomeSource = 'DOC';
+      App.hfJointIncomeEdit[k] = false;
+      while (a.months.length < 6) a.months.push(blankJointMonth());
+
+      use.forEach(function (p, j) {
+        var d = p.data;
+        var row = blankJointMonth();
+        row.monthLabel = d.monthLabel || '';
+        row.basic = d.basic ? String(d.basic) : '';
+        row.fixedAllowance = d.fixedAllowance ? String(d.fixedAllowance) : '';
+        row.other = d.other ? String(d.other) : '';
+        row.commission = d.commission ? String(d.commission) : '';
+        row.ot = d.ot ? String(d.ot) : '';
+        row.epf = d.epf ? String(d.epf) : '';
+        row.pcb = d.pcb ? String(d.pcb) : '';
+        row.socso = (d.socso || d.eis) ? String(num(d.socso) + num(d.eis)) : '';
+        row.otherDeduction = d.otherDeduction ? String(d.otherDeduction) : '';
+        row.orig = {};
+        ['monthLabel', 'basic', 'fixedAllowance', 'fixedAllowanceDesc', 'other', 'commission',
+          'ot', 'epf', 'pcb', 'socso', 'otherDeduction'].forEach(function (fieldName) {
+          row.orig[fieldName] = row[fieldName] == null ? '' : row[fieldName];
+        });
+        a.months[j] = row;
+      });
+
+      rerenderHFJoint();
+      var scanned = parsed.length - recognised.length;
+      App.dzState('dz-hfjinc-' + k, 'success',
+        'Read ' + use.length + ' payslip(s) into Joint Applicant ' + k + "'s income grid." +
+        (scanned ? ' ' + scanned + ' file(s) had no readable text.' : ''));
+    } catch (error) {
+      App.dzState('dz-hfjinc-' + k, 'error', 'Payslip parsing failed: ' + esc(error.message) +
+        ' - enter the months manually.');
+      console.error(error);
+    }
+  }
 
   async function handleHFJointEPF(k, files) {
     var a = App.state.hfJoint[k];
@@ -647,9 +764,7 @@ function hfJointCCRISRows(a, k) {
 
       App.relinkBtList(a.ccris, a.bt);
       rerenderHFJointCCRIS();
-      App.dzState('dz-hfj-' + k, 'success',
-        'Extracted ' + res.records.length + ' CCRIS + ' + res.nlciRecords.length +
-        ' NLCI records for Joint Applicant ' + k + '.');
+      App.dzState('dz-hfj-' + k, '', '');
     } catch (e) {
       App.dzState('dz-hfj-' + k, 'error', 'Extraction failed: ' + esc(e.message) +
         ' - you can still key in the CCRIS rows manually.');

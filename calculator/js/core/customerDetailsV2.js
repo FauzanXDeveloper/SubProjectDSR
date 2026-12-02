@@ -115,13 +115,16 @@
       return [key, E.GEO_BUCKETS[key].label];
     });
 
+    var mode = String(App.mode || '');
+    var formTitle = mode === 'hf' ? 'Home Financing application form'
+      : mode === 'cc' ? 'Credit Card application form'
+      : mode === 'pf' ? 'Personal Financing-i application form'
+      : 'Application form';
+
     return '<div class="subhead appform-sub">Application Form (optional)</div>' +
       '<div class="dropzone" id="dz-appform">' +
-      '<div class="dz-title">Personal Financing-i application form</div>' +
+      '<div class="dz-title">' + esc(formTitle) + '</div>' +
       '<div class="dz-sub">Drop or click &middot; PDF &middot; fills this step automatically</div>' +
-      (App.state.customer.fromAppForm
-        ? '<div class="dz-sub"><button class="link-btn" id="appform-clear" type="button">clear form</button></div>'
-        : '') +
       '<input type="file" id="file-appform" accept=".pdf" style="display:none"></div>' +
       '<div id="dz-appform-msg"></div>' +
 
@@ -215,24 +218,6 @@
     }
   }
 
-  function clearForm() {
-    var c = App.state.customer;
-    c.fromAppForm = false;
-    c.appForm = null;
-    c.companyAddress = '';
-    c.companyPostcode = '';
-    c.companyTown = '';
-    c.companyState = '';
-    c.natureOfEmployment = '';
-    c.natureOfEmploymentOther = '';
-    c.householdSize = '';
-    c.workplaceLocation = '';
-    c.workplaceLocationOther = '';
-    c.geoPostcode = '';
-    c.geoMethod = '';
-    c.geoConfidence = '';
-  }
-
   /* ---------------- dropzone ---------------- */
 
   async function handleFiles(files) {
@@ -252,12 +237,11 @@
       App.renderPF();
       App.refreshOutputs();
 
-      var read = Object.keys(parsed.found).filter(function (k) { return parsed.found[k]; }).length;
-      var total = Object.keys(parsed.found).length;
-      App.dzState('dz-appform', parsed.warnings.length ? 'error' : 'success',
-        'Read ' + read + ' of ' + total + ' fields from ' + esc(file.name) + '.' +
-        (parsed.warnings.length ? ' ' + parsed.warnings.join(' ') : '') +
-        ' Financing amount and tenure were prefilled; monthly income was not used.');
+      if (parsed.warnings.length) {
+        App.dzState('dz-appform', 'error', parsed.warnings.join(' '));
+      } else {
+        App.dzState('dz-appform', '', '');
+      }
     } catch (error) {
       App.dzState('dz-appform', 'error', 'Extraction failed: ' + esc(error.message) +
         ' - set the policy fields manually below.');
@@ -268,16 +252,6 @@
   function bind() {
     if (App.bindDropzone) {
       App.bindDropzone('dz-appform', 'file-appform', handleFiles, false);
-    }
-
-    var clearBtn = el('appform-clear');
-    if (clearBtn) {
-      clearBtn.onclick = function (ev) {
-        if (ev) ev.stopPropagation();
-        clearForm();
-        App.renderCustomer();
-        App.refreshOutputs();
-      };
     }
 
     var nature = el('cust-nature');

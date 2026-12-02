@@ -296,7 +296,7 @@ function applicantHtml() {
         ['New Commitment', fmt(r.newCommitment)],
         ['Net Disposable Income (NDI)', fmt(r.ndi)],
         ['New DSR', pct(r.newDSR, DP)],
-        ['Net Income with Assumed Increment (v2)', fmt(r.assumedNetIncome)],
+        ['Net Income Increament (v2)', fmt(r.assumedNetIncome)],
         ['Revised Stress NDI (v2)', fmt(r.stressNdiV2)],
         ['Existing PF (outstanding)', fmt(r.pfAggregate.existingPF)],
         ['New PF (this application)', fmt(r.pfAggregate.newPF)],

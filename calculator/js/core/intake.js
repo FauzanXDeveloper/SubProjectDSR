@@ -1,4 +1,4 @@
-/* ---------------- intake ---------------- */
+﻿/* ---------------- intake ---------------- */
 
 (function () {
   'use strict';
@@ -1698,12 +1698,12 @@ App.renderCCRIS = function () {
       }) : null;
       t.push(['GROSS INCOME', fmt(c.grossIncome)]);
       t.push(['NET INCOME', fmt(c.netIncome)]);
-      t.push(['NET INCOME + ASSUMED INCREMENT',
+      t.push(['NET INCOME INCREAMENT',
         assumed && assumed.applied ? fmt(assumed.assumedNetIncome) : '-']);
       tiles.innerHTML = t.map(function (x) {
         var cls = x[0] === 'NET INCOME' ? ' inc-net'
           : (x[0] === 'GROSS INCOME' ? ' inc-total'
-          : (x[0] === 'NET INCOME + ASSUMED INCREMENT' ? ' inc-assumed' : ''));
+          : (x[0] === 'NET INCOME INCREAMENT' ? ' inc-assumed' : ''));
         return '<div class="inc-card' + cls + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>';
       }).join('');
     }
