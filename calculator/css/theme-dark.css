@@ -1,4 +1,4 @@
-/* ---------------- dark theme ---------------- */
+﻿/* ---------------- dark theme ---------------- */
 
 [data-theme="dark"] {
   /* ---------------- dark surfaces ---------------- */
@@ -9,19 +9,19 @@
   /* ---------------- app tokens (css/styles.css) ---------------- */
   --bg: #0E1826;
   --panel: #16233A;
-  --text: #EAF0F8;
-  --ink: #EAF0F8;
-  --dark: #EAF0F8;
-  --muted: #8296B4;
-  --border: #26374F;
-  --border-strong: #33475F;
+  --text: #FFFFFF;
+  --ink: #FFFFFF;
+  --dark: #FFFFFF;
+  --muted: #D5E1F0;
+  --border: #FFFFFF;
+  --border-strong: #FFFFFF;
   --primary: #4F8DE8;
   --accent: #F0655C;
   --gold: #E3B341;
   --editable: var(--d-panel-2);
   --editable-border: var(--border);
   --readonly: #16273C;
-  --readonly-border: #2A4056;
+  --readonly-border: #FFFFFF;
   --override: var(--d-panel-2);
   --override-border: var(--border);
   --ok: #34C793;
@@ -137,3 +137,10 @@
   [data-theme="dark"] .card,
   [data-theme="dark"] table.tbl td { background: #fff !important; color: #1B2735 !important; }
 }
+
+/* ---------------- high-contrast read-outs ---------------- */
+[data-theme="dark"] .pf-facts dd { color: #FFFFFF; }
+[data-theme="dark"] .pf-hero-value { color: #FFFFFF; }
+[data-theme="dark"] .inc-row b { color: #FFFFFF; }
+[data-theme="dark"] table.tbl td select[data-btf="link"] { color: #FFFFFF; }
+[data-theme="dark"] .combined-banner .cb-metric b { color: #FFFFFF; }

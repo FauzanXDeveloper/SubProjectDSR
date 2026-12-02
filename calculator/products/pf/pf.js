@@ -64,16 +64,20 @@
     }
 
     var body =
-      '<div class="grid c3">' +
+      '<div class="pf-inputs">' +
+      '<div class="pf-panel"><h4>Financing Details</h4><div class="grid c3">' +
       field('Financing Requested (RM)', 'pf-amount', p.amount, { fmt: 'money' }) +
       pfTenureField('pf-tenure', p.tenureMonths) +
       field('Profit Rate Deviation/Others (%)', 'pf-dev', p.deviationPct, { step: '0.01' }) +
-      '<div class="field"><label>Experian Risk Rating</label>' +
+      '</div></div>' +
+      '<div class="pf-panel"><h4>Pricing</h4><div class="grid c3">' +
+      '<div class="field"><label>Risk Rating</label>' +
       '<span class="readonly-val" id="pf-risk">-</span></div>' +
-      '<div class="field"><label>Profit Rate (%) - calculated</label>' +
+      '<div class="field"><label>Profit Rate</label>' +
       '<span class="readonly-val" id="pf-rate-flat">-</span></div>' +
-      '<div class="field"><label>EPR (%) - calculated</label>' +
+      '<div class="field"><label>EPR</label>' +
       '<span class="readonly-val" id="pf-rate-epr">-</span></div>' +
+      '</div></div>' +
       '</div>' +
       '<div id="pf-out"></div>';
     el('panel-pf').innerHTML = cardShell('card-pf', 'Personal Financing - DSR Evaluation', body);
@@ -336,6 +340,11 @@ App.computePF = function () {
     if (eprEl) eprEl.textContent = r.eprRate != null
       ? 'EPR - ' + (r.eprRate * 100).toFixed(2) + '%' : '-';
 
+    function fact(label, value, cls) {
+      return '<div><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' +
+        value + '</dd></div>';
+    }
+
     out.innerHTML =
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Result</span>' +
@@ -344,17 +353,23 @@ App.computePF = function () {
       ((r.flatRate == null && !r.deviationUsed)
         ? '<div class="notice">No matrix rate for this tenure / risk grade. Pick a tenure from ' +
           'the list (1-8 years), or enter a Profit Rate Deviation to price it manually.</div>' : '') +
-      gauge(r.newDSR, r.threshold) +
-      '<div class="tile-grid" style="margin-top:10px">' +
-      tile('Monthly Instalment (fixed rate)', fmt(r.instalment), 'accent') +
-      tile('Existing Commitment (L57)', fmt(App.computed.grandTotal)) +
-      tile('New Commitment', fmt(r.newCommitment)) +
-
-      tile('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
-
-      tile('Current DSR', fmtPct(r.currentDSR, DSR_DP)) +
-      tile('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
-      tile('DSR Before BT', fmtPct(r.dsrBeforeBT, DSR_DP)) +
+      '<div class="pf-summary">' +
+      '<div class="pf-hero">' +
+      '<div class="pf-hero-label">New DSR</div>' +
+      '<div class="pf-hero-value">' + fmtPct(r.newDSR, DSR_DP) + '</div>' +
+      '<div class="gauge"><div class="fill' + (r.newDSR > r.threshold ? ' over' : '') +
+      '" style="width:' + Math.min(100, Math.max(0, r.newDSR * 100)) + '%"></div></div>' +
+      '<div class="pf-hero-note">Threshold ' + fmtPct(r.threshold, 0) + '</div>' +
+      '</div>' +
+      '<dl class="pf-facts">' +
+      fact('Monthly Instalment', fmt(r.instalment), 'accent') +
+      fact('Existing Commitment', fmt(App.computed.grandTotal)) +
+      fact('New Commitment', fmt(r.newCommitment)) +
+      fact('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
+      fact('Current DSR', fmtPct(r.currentDSR, DSR_DP)) +
+      fact('DSR After BT', fmtPct(r.newDSR, DSR_DP)) +
+      fact('DSR Before BT', fmtPct(r.dsrBeforeBT, DSR_DP)) +
+      '</dl>' +
       '</div></div>' +
       '<div class="result-card stress">' +
       '<div class="rc-head"><span class="rc-title">Interest-Rate Stress Test (floating-rate lines)</span>' +

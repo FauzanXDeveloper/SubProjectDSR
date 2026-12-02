@@ -1046,7 +1046,7 @@ App.renderCCRIS = function () {
       body += s.income.normalMode === 'EPF' ? renderEPFForm(locked) : renderManualForm(locked);
     }
 
-    body += '<div class="subhead">Recognised Income</div><div class="tile-grid" id="income-tiles"></div>';
+    body += '<div class="subhead">Recognised Income</div><div class="inc-summary" id="income-tiles"></div>';
 
     if (isHF && App.hfJointStepCHtml) {
       body += App.hfJointStepCHtml('A') + App.hfJointStepCHtml('B');
@@ -1700,12 +1700,11 @@ App.renderCCRIS = function () {
       t.push(['NET INCOME', fmt(c.netIncome)]);
       t.push(['NET INCOME + ASSUMED INCREMENT',
         assumed && assumed.applied ? fmt(assumed.assumedNetIncome) : '-']);
-      tiles.innerHTML = t.map(function (x, i) {
-        var cls = x[0] === 'NET INCOME' ? ' good'
-          : (x[0] === 'GROSS INCOME' ? ' accent'
-          : (x[0] === 'NET INCOME + ASSUMED INCREMENT' ? ' accent' : ''));
-        return '<div class="tile' + cls + '"><div class="t-label">' + x[0] +
-          '</div><div class="t-value">' + x[1] + '</div></div>';
+      tiles.innerHTML = t.map(function (x) {
+        var cls = x[0] === 'NET INCOME' ? ' inc-net'
+          : (x[0] === 'GROSS INCOME' ? ' inc-total'
+          : (x[0] === 'NET INCOME + ASSUMED INCREMENT' ? ' inc-assumed' : ''));
+        return '<div class="inc-row' + cls + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>';
       }).join('');
     }
 
