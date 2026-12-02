@@ -135,9 +135,20 @@ function evaluate(baseCommitment) {
     var afterBT = evaluate(c.grandTotal);
     var beforeBT = evaluate(c.totalCommitment);
 
+    /* v2 NDI enhancement - same layer as PF. */
+    var enh = E.ndiV2.compute({
+      netIncome: c.netIncome,
+      ndi: afterBT.ndi,
+      location: s.customer.workplaceLocation,
+      household: s.customer.householdSize
+    });
+
     return {
       original: original, active: active, threshold: threshold,
       afterBT: afterBT, beforeBT: beforeBT,
+      enh: enh,
+      assumedNetIncome: enh.assumedNetIncome,
+      stressNdiV2: enh.stressNdiV2,
       verdict: afterBT.eligible ? E.VERDICT.ELIGIBLE : E.VERDICT.NOT_ELIGIBLE
     };
   };
@@ -155,11 +166,20 @@ function evaluate(baseCommitment) {
     var existing = applicantExisting(card.applicant);
     var newCommitment = existing + active.monthlyInstallment;
     var dsr = pers.net > 0 ? newCommitment / pers.net : 0;
+
+    var enh = E.ndiV2.compute({
+      netIncome: pers.net,
+      ndi: pers.net - newCommitment,
+      location: App.state.customer.workplaceLocation,
+      household: App.state.customer.householdSize
+    });
+
     return {
       card: card, applicant: card.applicant, name: applicantName(card.applicant),
       personal: pers, iScore: iScore, original: original, active: active,
       threshold: threshold, existing: existing, newCommitment: newCommitment,
       dsr: dsr, ndi: pers.net - newCommitment,
+      enh: enh, assumedNetIncome: enh.assumedNetIncome, stressNdiV2: enh.stressNdiV2,
       eligible: active.isEligibleByLimit && dsr > 0 && dsr <= threshold && pers.net > 0,
       verdict: (active.isEligibleByLimit && dsr > 0 && dsr <= threshold && pers.net > 0)
         ? E.VERDICT.ELIGIBLE : E.VERDICT.NOT_ELIGIBLE
@@ -202,6 +222,8 @@ function ccCardResultHtml(rc) {
       tile('Existing Commitment', fmt(rc.existing)) +
       tile('New DSR', fmtPct(rc.dsr, DSR_DP)) +
       tile('NDI', fmt(rc.ndi), rc.ndi > 0 ? 'good' : 'accent') +
+      tile('Assumed Net Income (v2)', fmt(rc.assumedNetIncome)) +
+      tile('Stress NDI (v2)', fmt(rc.stressNdiV2), rc.enh.applied ? 'accent' : '') +
       '</div>';
   }
 
@@ -243,6 +265,20 @@ function ccCardResultHtml(rc) {
       tile('New Commitment (after BT)', fmt(r.afterBT.newCommitment)) +
       tile('New DSR (after BT)', fmtPct(r.afterBT.dsr, DSR_DP)) +
       tile('NDI (after BT)', fmt(r.afterBT.ndi), r.afterBT.ndi > 0 ? 'good' : 'accent') +
+      '</div></div>' +
+      '<div class="result-card v2">' +
+      '<div class="rc-head"><span class="rc-title">NDI Enhancement (v2)</span>' +
+      '<span class="v2-chip">NEW</span></div>' +
+      (r.enh.applied ? '' :
+        '<div class="notice">Set Workplace Location and Number of Household in Step A to ' +
+        'calculate the v2 figures.</div>') +
+      '<div class="tile-grid">' +
+      tile('Net Income with Assumed Increment', fmt(r.assumedNetIncome)) +
+      tile('Revised Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
+      tile('Workplace Location', App.customerDetailsV2
+        ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-') +
+      tile('Household', App.customerDetailsV2
+        ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-') +
       '</div></div>';
   };
 
