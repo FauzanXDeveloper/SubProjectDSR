@@ -385,6 +385,12 @@ function getModeFileSuffix(mode) {
 
     var layoutElement = document.querySelector('.layout');
 
+    /* Sidebar starts collapsed (icon rail) on desktop. */
+    if (window.innerWidth > 900) {
+      layoutElement.classList.add('sidebar-collapsed');
+      document.getElementById('btn-collapse').title = 'Expand sidebar';
+    }
+
     document.getElementById('btn-collapse').addEventListener('click', function () {
       var isCollapsed = layoutElement.classList.toggle('sidebar-collapsed');
       document.getElementById('btn-collapse').title = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar';

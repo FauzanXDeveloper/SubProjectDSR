@@ -541,10 +541,15 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
 
 /* ---------------- upload zones ---------------- */
 .dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
   background: #FAFBFC;
-  padding: 10px 12px;
+  padding: 6px 10px;
   text-align: center;
   color: var(--muted);
   cursor: pointer;
@@ -555,7 +560,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
 .dropzone.loading { border-color: var(--warn); background: var(--warn-soft); }
 .dropzone.success { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
 .dropzone.error { border-color: var(--fail); background: var(--fail-soft); color: var(--fail); }
-.dropzone .dz-title { font-weight: 650; font-size: 12.5px; margin-bottom: 2px; color: inherit; }
+.dropzone .dz-title { font-weight: 650; font-size: 12px; margin: 0; color: inherit; }
 .dropzone .dz-sub { font-size: 11px; }
 
 /* ---------------- tabs ---------------- */
