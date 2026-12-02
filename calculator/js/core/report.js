@@ -211,8 +211,10 @@ function applicantHtml() {
       }).join('') + '</tr>';
     }).join('');
 
-    body += '<tr><td colspan="9">Deduct Balance Transfer Commitment</td>' +
-      '<td class="num">(' + esc(amt(c.btTotal)) + ')</td><td colspan="2"></td></tr>';
+    if (c.btTotal) {
+      body += '<tr><td colspan="9">Deduct Balance Transfer Commitment</td>' +
+        '<td class="num">(' + esc(amt(c.btTotal)) + ')</td><td colspan="2"></td></tr>';
+    }
     body += '<tr class="rep-total"><td colspan="9">TOTAL</td>' +
       '<td class="num">' + esc(amt(c.grandTotal)) + '</td><td></td>' +
       '<td class="num">' + esc(amt(c.stressTotal)) + '</td></tr>';
