@@ -1239,7 +1239,7 @@ App.renderCCRIS = function () {
           return '<td class="editable">' + inputHtml + listHtml + '</td>';
         }).join('') + '</tr>';
     }).join('');
-    return '<div class="tbl-wrap"><table class="tbl"><thead>' + head + '</thead>' +
+    return '<div class="tbl-wrap"><table class="tbl income-tbl"><thead>' + head + '</thead>' +
       '<tbody id="income-manual-tbody">' + rows + '</tbody></table></div>';
   }
 
