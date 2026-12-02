@@ -47,15 +47,17 @@
           '<div class="field"><label>Applicant</label><select class="editable" data-pf="applicant">' + opts + '</select></div>' +
           (p.apps.length > 1 ? '<button class="row-del" data-pdel="' + i + '" title="Remove application" type="button">&times;</button>' : '') +
           '</div>' +
-          '<div class="grid c3">' +
+          '<div class="pf-inputs">' +
+          '<div class="pf-panel"><h4>Financing Details</h4><div class="grid c3">' +
           '<div class="field"><label>Financing Requested (RM)</label><input class="editable" data-pf="amount" type="text" inputmode="decimal" data-fmt="money" value="' + esc(a.amount) + '"></div>' +
           pfTenureField('pf-tenure-' + i, a.tenureMonths, 'data-pf="tenureMonths"') +
           '<div class="field"><label>Profit Rate Deviation/Others (%)</label><input class="editable" data-pf="deviationPct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.deviationPct) + '"></div>' +
-          '</div>' +
-          '<div class="grid c3 pf-app-pricing">' +
+          '</div></div>' +
+          '<div class="pf-panel"><h4>Pricing</h4><div class="grid c3">' +
           '<div class="field"><label>Risk Rating</label><span class="readonly-val" id="pf-app-risk-' + i + '">-</span></div>' +
           '<div class="field"><label>Profit Rate</label><span class="readonly-val" id="pf-app-rate-' + i + '">-</span></div>' +
           '<div class="field"><label>EPR</label><span class="readonly-val" id="pf-app-epr-' + i + '">-</span></div>' +
+          '</div></div>' +
           '</div>' +
           '<div id="pf-out-' + i + '"></div>' +
           '</div>';
