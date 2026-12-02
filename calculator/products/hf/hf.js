@@ -1031,6 +1031,18 @@ App.computeHF = function () {
     });
   };
 
+  /* Financing detail block shared by the HF panel and the HF + CC combined view. */
+  function financingBlock(r, s) {
+    if (r.isHOA) return hoaFinTable(r, s);
+    return '<div class="tile-grid">' +
+      tile('FEC (Entry Cost)', fmt(r.fec)) +
+      tile('Total Financing Amount', fmt(r.totalFinancing)) +
+      tile('Total Margin of Financing', fmtPct(r.totalMOF)) +
+      tile('Effective Rate (SBR + Spread)', fmtPct(r.effectiveRate, 2)) +
+      tile('Instalment Based on Effective Rate', fmt(r.instalment), 'accent') +
+      '</div>';
+  }
+
   App.refreshHF = function () {
     var r = App.computeHF();
     var s = App.state;
@@ -1048,19 +1060,17 @@ App.computeHF = function () {
     });
 
     var out = el('hf-out');
+
+    /* In HF + CC with a single applicant the results render under the CC panel. */
+    var jointEnabled = !!(s.hfJoint.A.enabled || s.hfJoint.B.enabled);
+    if (App.mode === 'hf-cc' && !jointEnabled) {
+      if (out) out.innerHTML = '';
+      refreshHFPricing();
+      return;
+    }
+
     if (out) {
-      var finBlock;
-      if (r.isHOA) {
-        finBlock = hoaFinTable(r, s);
-      } else {
-        finBlock = '<div class="tile-grid">' +
-          tile('FEC (Entry Cost)', fmt(r.fec)) +
-          tile('Total Financing Amount', fmt(r.totalFinancing)) +
-          tile('Total Margin of Financing', fmtPct(r.totalMOF)) +
-          tile('Effective Rate (SBR + Spread)', fmtPct(r.effectiveRate, 2)) +
-          tile('Instalment Based on Effective Rate', fmt(r.instalment), 'accent') +
-          '</div>';
-      }
+      var finBlock = financingBlock(r, s);
 
       var inc = r.income;
       var proposed = r.ctf !== 0 ? r.ctf : r.instalment;
@@ -1152,6 +1162,48 @@ App.computeHF = function () {
         finBlock + '</div>';
     }
     refreshHFPricing();
+  };
+
+  /* ---------------- HF + CC combined view helpers ---------------- */
+  App.hfFinancingBlockHtml = function () {
+    return financingBlock(App.computeHF(), App.state);
+  };
+
+  App.hfResultCardHtml = function () {
+    var r = App.computeHF();
+    var netIncome = (r.income && r.income.netIncome) || 0;
+    var ndi = netIncome - r.newCommitment;
+    var proposed = r.ctf !== 0 ? r.ctf : r.instalment;
+    var currentDSR = netIncome > 0 ? r.grandTotal / netIncome : 0;
+    var beforeBTDSR = netIncome > 0 ? (r.totalCommitment + proposed) / netIncome : 0;
+
+    return App.resultBlocks.resultCard({
+      title: 'Home Financing',
+      dsr: r.newDSR,
+      threshold: r.threshold,
+      cards: [
+        { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
+        { label: 'Existing Commitment', value: fmt(r.grandTotal) },
+        { label: 'New Commitment', value: fmt(r.newCommitment) },
+        { label: 'NDI', value: fmt(ndi), cls: ndi > 0 ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(currentDSR, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(beforeBTDSR, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
+      ]
+    });
+  };
+
+  App.hfAggregateValues = function () {
+    var r = App.computeHF();
+    var s = App.state;
+    var proposedFinancing = r.isHOA
+      ? num(s.hf.hoa.t1.financing) + num(s.hf.hoa.t2.financing)
+      : num(s.hf.financing);
+    return window.Engine.assetAggregate.compute('hf', {
+      rows: s.ccris,
+      newAmount: proposedFinancing
+    });
   };
 
   /* ---------------- B2 pricing sub-calculators (quotation only) ---------------- */

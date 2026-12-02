@@ -57,7 +57,8 @@
       }).join('');
       var canAdd = App.availableCardApplicants().length > 0;
       var body = '<div class="cc-list">' + listHtml + '</div>' +
-        (canAdd ? '<div style="margin-top:12px"><button class="btn small secondary" id="cc-addcard" type="button">+ Add credit card application</button></div>' : '');
+        (canAdd ? '<div style="margin-top:12px"><button class="btn small secondary" id="cc-addcard" type="button">+ Add credit card application</button></div>' : '') +
+        '<div id="cc-combined"></div>';
       el('panel-cc').innerHTML = cardShell('card-cc', 'Credit Cards - Limit &amp; DSR (per applicant)', body);
       bindCCList();
       return;
@@ -174,11 +175,38 @@ function evaluate(baseCommitment) {
       household: App.state.customer.householdSize
     });
 
+    /* Per-applicant stress, unsecured and card aggregate (no core maths change). */
+    var rows = applicantRows(card.applicant);
+    var cardType = pers.gross >= E.CONFIG.classBreak ? 'TYPE B' : 'TYPE A';
+    var totals = E.totalCommitments(rows, cardType);
+    var uplift = totals.stressTotal - totals.total;
+    var stressCommit = existing + active.monthlyInstallment + uplift;
+    var stressDsr = pers.net > 0 ? stressCommit / pers.net : 0;
+    var stressNdi = pers.net - stressCommit;
+    var stressDsrV2 = enh.assumedNetIncome > 0 ? newCommitment / enh.assumedNetIncome : 0;
+    var currentDsr = pers.net > 0 ? existing / pers.net : 0;
+    var beforeBtDsr = pers.net > 0 ? (totals.total + active.monthlyInstallment) / pers.net : 0;
+    var unsecOutstanding = 0;
+    rows.forEach(function (row) {
+      if (E.isUnsecuredLine(row)) unsecOutstanding += Math.abs(num(row.outstanding));
+    });
+    unsecOutstanding += active.maxCreditLimit;
+    var unsecuredDsr = pers.net > 0 ? totals.unsecuredTotal / pers.net : 0;
+    var ccAggregate = E.assetAggregate.compute('cc', {
+      rows: rows,
+      newAmount: active.maxCreditLimit
+    });
+
     return {
       card: card, applicant: card.applicant, name: applicantName(card.applicant),
       personal: pers, iScore: iScore, original: original, active: active,
       threshold: threshold, existing: existing, newCommitment: newCommitment,
       dsr: dsr, ndi: pers.net - newCommitment,
+      currentDsr: currentDsr, beforeBtDsr: beforeBtDsr,
+      stressCommit: stressCommit, stressDsr: stressDsr, stressNdi: stressNdi,
+      stressDsrV2: stressDsrV2,
+      unsecOutstanding: unsecOutstanding, unsecuredDsr: unsecuredDsr,
+      ccAggregate: ccAggregate,
       enh: enh, assumedNetIncome: enh.assumedNetIncome, stressNdiV2: enh.stressNdiV2,
       eligible: active.isEligibleByLimit && dsr > 0 && dsr <= threshold && pers.net > 0,
       verdict: (active.isEligibleByLimit && dsr > 0 && dsr <= threshold && pers.net > 0)
@@ -206,30 +234,160 @@ function evaluate(baseCommitment) {
   }
 
   /* ---------------- card result ---------------- */
-function ccCardResultHtml(rc) {
+  function applicantRows(key) {
+    if (key === 'MAIN') return App.state.ccris || [];
+    var joint = App.state.hfJoint[key] || {};
+    return joint.ccris || [];
+  }
+
+  function ccResultCardHtml(rc) {
     var a = rc.active;
     var rg = E.cardRiskGrade(rc.iScore);
     var rgLabel = rg ? rg
       : (rc.iScore ? 'Below RG5' : '-');
-    return '<div class="subhead">' + esc(rc.name) + ' - result' + (rc.card && rc.card.useProposed ? ' (proposed limit)' : '') + '</div>' +
-      '<p><span class="verdict ' + vClass(rc.verdict) + '">' + vLabel(rc.verdict) + '</span></p>' +
-      gauge(rc.dsr, rc.threshold) +
-      '<div class="tile-grid" style="margin-top:10px">' +
-      tile('Credit Card Risk Grade', rgLabel, 'accent') +
-      tile('Personal Gross', fmt(rc.personal.gross)) +
-      tile('Max Credit Limit', fmt(a.maxCreditLimit), 'accent') +
-      tile('Card Instalment (1%)', fmt(a.monthlyInstallment)) +
-      tile('Existing Commitment', fmt(rc.existing)) +
-      tile('New DSR', fmtPct(rc.dsr, DSR_DP)) +
-      tile('NDI', fmt(rc.ndi), rc.ndi > 0 ? 'good' : 'accent') +
-      tile('Net Income Increament (v2)', fmt(rc.assumedNetIncome)) +
-      tile('Stress NDI (v2)', fmt(rc.stressNdiV2), rc.enh.applied ? 'accent' : '') +
-      '</div>';
+
+    return App.resultBlocks.resultCard({
+      title: 'Credit Card',
+      dsr: rc.dsr,
+      threshold: rc.threshold,
+      cards: [
+        { label: 'Credit Card Risk Grade', value: rgLabel, cls: 'accent' },
+        { label: 'Max Credit Limit', value: fmt(a.maxCreditLimit), cls: 'accent' },
+        { label: 'Card Instalment (1%)', value: fmt(a.monthlyInstallment) },
+        { label: 'Existing Commitment', value: fmt(rc.existing) },
+        { label: 'New Commitment', value: fmt(rc.newCommitment) },
+        { label: 'NDI', value: fmt(rc.ndi), cls: rc.ndi > 0 ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(rc.currentDsr, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(rc.beforeBtDsr, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(rc.dsr, DSR_DP) }
+      ]
+    });
+  }
+
+  function ccCardResultHtml(rc) {
+    var R = App.resultBlocks;
+    var v2Workplace = App.customerDetailsV2
+      ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-';
+    var v2Household = App.customerDetailsV2
+      ? (App.customerDetailsV2.householdLabel(App.state.customer.householdSize) || '-') : '-';
+
+    return '<div class="subhead">' + esc(rc.name) +
+      (rc.card && rc.card.useProposed ? ' - proposed limit' : '') + '</div>' +
+      ccResultCardHtml(rc) +
+      R.stress({
+        old: { commit: rc.stressCommit, ndi: rc.stressNdi, dsr: rc.stressDsr },
+        v2: {
+          applied: rc.enh.applied,
+          assumedNetIncome: rc.assumedNetIncome,
+          stressNdi: rc.stressNdiV2,
+          stressDsr: rc.stressDsrV2,
+          workplace: v2Workplace,
+          household: v2Household
+        }
+      }) +
+      R.unsecured({ outstanding: rc.unsecOutstanding, dsr: rc.unsecuredDsr }) +
+      R.aggregate({
+        title: 'Credit Card Aggregated (Outstanding)',
+        short: 'Card',
+        existing: rc.ccAggregate.existing,
+        newAmount: rc.ccAggregate.newAmount,
+        total: rc.ccAggregate.total,
+        netIncome: rc.personal.net
+      });
+  }
+
+  /* HF + CC, single applicant: both results and the shared sections under the CC panel. */
+  function combinedHtml() {
+    var s = App.state;
+    var computed = App.computed;
+    var R = App.resultBlocks;
+    var card = (s.cc.cards || [])[0];
+    if (!card || !R) return '';
+
+    var rc = App.computeCCCard(card);
+    var hfResult = App.hfResultCardHtml ? App.hfResultCardHtml() : '';
+    var hfFinancing = App.hfFinancingBlockHtml ? App.hfFinancingBlockHtml() : '';
+    var hfAggregate = App.hfAggregateValues ? App.hfAggregateValues()
+      : { existing: 0, newAmount: 0, total: 0 };
+
+    var hf = App.computeHF ? App.computeHF() : null;
+    var hfInstalment = hf ? (hf.ctf !== 0 ? hf.ctf : hf.instalment) : 0;
+
+    var net = computed.netIncome || 0;
+    var combinedCommit = (computed.grandTotal || 0) + hfInstalment + rc.active.monthlyInstallment;
+    var uplift = (computed.stressTotal || 0) - (computed.totalCommitment || 0);
+    var stressCommit = combinedCommit + uplift;
+    var stressDsr = net > 0 ? stressCommit / net : 0;
+    var stressNdi = net - stressCommit;
+    var combinedNdi = net - combinedCommit;
+    var enh = E.ndiV2.compute({
+      netIncome: net,
+      ndi: combinedNdi,
+      location: s.customer.workplaceLocation,
+      household: s.customer.householdSize
+    });
+    var stressDsrV2 = enh.assumedNetIncome > 0 ? combinedCommit / enh.assumedNetIncome : 0;
+    var unsecDsr = net > 0 ? (computed.unsecuredTotal || 0) / net : 0;
+
+    var v2Workplace = App.customerDetailsV2
+      ? (App.customerDetailsV2.workplaceLabel(s.customer.workplaceLocation) || '-') : '-';
+    var v2Household = App.customerDetailsV2
+      ? (App.customerDetailsV2.householdLabel(s.customer.householdSize) || '-') : '-';
+
+    return hfResult +
+      ccResultCardHtml(rc) +
+      R.stress({
+        old: { commit: stressCommit, ndi: stressNdi, dsr: stressDsr },
+        v2: {
+          applied: enh.applied,
+          assumedNetIncome: enh.assumedNetIncome,
+          stressNdi: enh.stressNdiV2,
+          stressDsr: stressDsrV2,
+          workplace: v2Workplace,
+          household: v2Household
+        }
+      }) +
+      R.unsecured({
+        outstanding: (computed.unsecuredOutstanding || 0) + rc.active.maxCreditLimit,
+        dsr: unsecDsr
+      }) +
+      R.aggregate({
+        title: 'HF Aggregated (Outstanding)',
+        short: 'HF',
+        existing: hfAggregate.existing,
+        newAmount: hfAggregate.newAmount,
+        total: hfAggregate.total,
+        netIncome: net
+      }) +
+      R.aggregate({
+        title: 'Credit Card Aggregated (Outstanding)',
+        short: 'Card',
+        existing: rc.ccAggregate.existing,
+        newAmount: rc.ccAggregate.newAmount,
+        total: rc.ccAggregate.total,
+        netIncome: net
+      }) +
+      '<div class="result-card">' +
+      '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
+      hfFinancing + '</div>';
   }
 
   App.refreshCC = function () {
 
     if (App.mode === 'hf-cc') {
+      var jointEnabled = !!(App.state.hfJoint.A.enabled || App.state.hfJoint.B.enabled);
+      var combinedCell = el('cc-combined');
+
+      if (!jointEnabled) {
+        (App.state.cc.cards || []).forEach(function (card, i) {
+          var cell = el('cc-out-' + i);
+          if (cell) cell.innerHTML = '';
+        });
+        if (combinedCell) combinedCell.innerHTML = combinedHtml();
+        return;
+      }
+
+      if (combinedCell) combinedCell.innerHTML = '';
       (App.state.cc.cards || []).forEach(function (card, i) {
         var cell = el('cc-out-' + i);
         if (cell) cell.innerHTML = ccCardResultHtml(App.computeCCCard(card));

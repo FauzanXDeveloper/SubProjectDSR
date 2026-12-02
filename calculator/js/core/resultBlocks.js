@@ -104,10 +104,22 @@
       '</div></div>';
   }
 
+  function resultCard(options) {
+    options = options || {};
+    return '<div class="result-card">' +
+      '<div class="rc-head"><span class="rc-title">' + (options.title || 'Result') + '</span>' +
+      (options.headRight || '') + '</div>' +
+      '<div class="pf-summary">' +
+      hero({ dsr: options.dsr, threshold: options.threshold, label: options.label || 'New DSR' }) +
+      cards(options.cards || []) +
+      '</div></div>';
+  }
+
   App.resultBlocks = {
     hero: hero,
     card: card,
     cards: cards,
+    resultCard: resultCard,
     stress: stress,
     unsecured: unsecured,
     aggregate: aggregate
