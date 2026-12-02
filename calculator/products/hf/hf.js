@@ -144,7 +144,7 @@ function hfJointCCRISRows(a, k) {
       '<input type="file" id="file-hfj-' + k + '" accept=".pdf" style="display:none"></div>' +
       '<div id="dz-hfj-' + k + '-msg"></div>' +
       '<div class="subhead">CCRIS Records - Joint Applicant ' + k + '</div>' +
-      '<div class="tbl-wrap"><table class="tbl ccris-stack"><thead><tr>' +
+      '<div class="tbl-wrap ccris-wrap"><table class="tbl"><thead><tr>' +
       '<th>No</th><th>Date</th><th>Capacity</th><th>Collateral</th><th>Facility</th>' +
       '<th>Outstanding</th><th>Limit</th><th>Legal Status</th>' +
       '<th>Instalment per<br>CCRIS</th><th>Override</th><th>Commitment</th><th>Source</th><th></th></tr></thead>' +

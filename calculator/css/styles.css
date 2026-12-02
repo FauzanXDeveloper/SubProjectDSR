@@ -918,134 +918,20 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   table.tbl.income-tbl td input { font-size: 11.5px; padding: 4px 3px; }
   table.tbl.income-tbl td .income-dd input { padding-right: 14px; }
   table.tbl.income-tbl td .income-dd-toggle { width: 13px; }
-
-  /* the joint CCRIS table is 13 columns and only just overflows here */
-  table.tbl.ccris-stack th { padding: 6px 3px; font-size: 10.5px; }
-  table.tbl.ccris-stack td { padding: 3px 3px; }
-  table.tbl.ccris-stack td input,
-  table.tbl.ccris-stack td select { font-size: 11px; padding: 4px 3px; }
 }
 
-/* Tablet widths: no sideways scrolling. Wide per-record tables become stacked
-   cards; the 6-month income table stays tabular but drops to a compact scale
-   so every money value stays fully readable. */
+/* Tablet widths: the CCRIS table keeps its normal columns and scrolls sideways
+   inside .ccris-wrap, which hides the scrollbar. The 6-month income table is
+   shrunk to fit instead, so months stay comparable with no sideways scroll. */
 @media (min-width: 561px) and (max-width: 900px) {
   .tbl-wrap table.tbl { min-width: 0; }
+  .ccris-wrap table.tbl { min-width: 760px; }
 
-  /* ---- income: still a table, just tighter ---- */
   table.tbl.income-tbl th { padding: 5px 2px; font-size: 9.5px; letter-spacing: 0; }
   table.tbl.income-tbl td { padding: 2px 3px; }
   table.tbl.income-tbl td input { font-size: 10.5px; padding: 4px 2px; }
   table.tbl.income-tbl td .income-dd input { padding-right: 13px; }
   table.tbl.income-tbl td .income-dd-toggle { width: 12px; }
-
-  /* ---- CCRIS: one card per record ---- */
-  .ccris-wrap { overflow: visible; border: 0; }
-  table.tbl.ccris-tbl,
-  table.tbl.ccris-stack { display: block; width: 100%; table-layout: auto; font-size: 12px; }
-  table.tbl.ccris-tbl colgroup,
-  table.tbl.ccris-tbl thead,
-  table.tbl.ccris-stack thead { display: none; }
-  table.tbl.ccris-tbl tbody,
-  table.tbl.ccris-tbl tfoot,
-  table.tbl.ccris-stack tbody,
-  table.tbl.ccris-stack tfoot { display: block; }
-
-  table.tbl.ccris-tbl tbody > tr,
-  table.tbl.ccris-stack tbody > tr {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px 12px; padding: 10px 10px 8px; margin-bottom: 8px;
-    border: 1px solid var(--border); border-left: 4px solid var(--border);
-    border-radius: 8px; background: var(--panel);
-  }
-  table.tbl.ccris-stack tbody > tr {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* the section heading row inside the table, not a record */
-  table.tbl.ccris-tbl tbody > tr.sec-row {
-    display: block; padding: 6px 2px 2px; margin: 0;
-    border: 0; border-radius: 0; background: transparent;
-  }
-  table.tbl.ccris-tbl tbody > tr.sec-row > td {
-    display: block; border: 0; padding: 0; text-align: left;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
-    text-transform: uppercase; color: var(--muted);
-  }
-  table.tbl.ccris-tbl tbody > tr.sec-row > td::before { content: none; }
-
-  table.tbl.ccris-tbl tbody > tr.src-CCRIS { border-left-color: var(--primary); }
-  table.tbl.ccris-tbl tbody > tr.src-NLCI { border-left-color: var(--accent); }
-  table.tbl.ccris-tbl tbody > tr.src-USER_ADDED { border-left-color: var(--gold); }
-
-  table.tbl.ccris-tbl tbody > tr > td,
-  table.tbl.ccris-stack tbody > tr > td {
-    display: block; border: 0; padding: 0; text-align: left; background: transparent;
-  }
-  table.tbl.ccris-tbl tbody > tr > td::before,
-  table.tbl.ccris-stack tbody > tr > td::before {
-    content: ''; display: block; margin-bottom: 2px;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .05em;
-    text-transform: uppercase; color: var(--muted); white-space: nowrap;
-  }
-  /* row number is implied by order */
-  table.tbl.ccris-tbl tbody > tr:not(.sec-row) > td:nth-child(1),
-  table.tbl.ccris-stack tbody > tr > td:nth-child(1) { display: none; }
-
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(2)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(2)::before { content: 'Date'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(3)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(3)::before { content: 'Capacity'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(4)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(4)::before { content: 'Collateral'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(5)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(5)::before { content: 'Facility'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(6)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(6)::before { content: 'Outstanding'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(7)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(7)::before { content: 'Limit'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(8)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(8)::before { content: 'Legal Status'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(9)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(9)::before { content: 'Instalment per CCRIS'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(10)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(10)::before { content: 'Override'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(11)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(11)::before { content: 'Commitment'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(12)::before { content: 'Floating Rate'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(13)::before { content: 'Stress Test Commitment'; }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(14)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(12)::before { content: 'Source'; }
-
-  table.tbl.ccris-tbl tbody > tr > td input,
-  table.tbl.ccris-tbl tbody > tr > td select,
-  table.tbl.ccris-stack tbody > tr > td input,
-  table.tbl.ccris-stack tbody > tr > td select { font-size: 12px; padding: 5px 6px; text-align: left; }
-
-  table.tbl.ccris-tbl tbody > tr > td.readonly,
-  table.tbl.ccris-stack tbody > tr > td.readonly { background: var(--readonly); padding: 5px 6px; border-radius: 6px; }
-
-  table.tbl.ccris-tbl tfoot > tr,
-  table.tbl.ccris-stack tfoot > tr {
-    display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline;
-    padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
-    background: var(--readonly);
-  }
-  table.tbl.ccris-tbl tfoot > tr > td,
-  table.tbl.ccris-stack tfoot > tr > td {
-    display: block; border: 0; padding: 0; text-align: left;
-    background: transparent; font-size: 11.5px;
-  }
-  table.tbl.ccris-tbl tfoot > tr > td:first-child,
-  table.tbl.ccris-stack tfoot > tr > td:first-child { font-weight: 700; }
-
-  /* row actions sit on their own line, right aligned */
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(15),
-  table.tbl.ccris-stack tbody > tr > td:nth-child(13) {
-    grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px;
-  }
-  table.tbl.ccris-tbl tbody > tr > td:nth-child(15)::before,
-  table.tbl.ccris-stack tbody > tr > td:nth-child(13)::before { content: none; }
 }
 
 @media (max-width: 560px) {
