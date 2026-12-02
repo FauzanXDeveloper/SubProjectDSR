@@ -971,7 +971,7 @@ App.computeHF = function () {
         : '';
 
       /* Stress is displayed for requirement only - the summary uses the normal DSR/NDI. */
-      var stressCommit = r.stressTotal + proposed;
+      var stressCommit = r.grandTotal + proposed + (r.stressTotal - r.totalCommitment);
       var stressDSR = netIncome > 0 ? stressCommit / netIncome : 0;
       var stressNDI = netIncome - stressCommit;
       var stressDSRV2 = enh.assumedNetIncome > 0 ? r.newCommitment / enh.assumedNetIncome : 0;

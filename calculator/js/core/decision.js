@@ -332,7 +332,6 @@ function buildPerApplicantBanner(decision) {
         '<div class="cb-metric"><span>New commitment</span><b>' + formatCurrency(row.commit) + '</b></div>' +
         '<div class="cb-metric"><span>Personal net</span><b>' + formatCurrency(row.net) + '</b></div>' +
         '<div class="cb-metric"><span>NDI</span><b>' + formatCurrency(row.ndi) + '</b></div>' +
-        '<div class="cb-metric"><span>Stress NDI (v2)</span><b>' + formatCurrency(row.stressNdiV2) + '</b></div>' +
         '<div class="cb-metric"><span>DSR</span><b class="cb-dsr">' + formatPercent(row.dsr, DSR_DECIMALS) + '</b></div>' +
         '<div class="cb-metric"><span class="verdict ' + (row.ok ? 'ok' : 'fail') + '">' + verdictText + '</span></div>' +
       '</div>';
@@ -365,7 +364,6 @@ function buildPerApplicantBanner(decision) {
         '<div class="cb-metric"><span>New commitment</span><b>' + formatCurrency(decision.commitment) + '</b></div>' +
         '<div class="cb-metric"><span>New DSR</span><b class="cb-dsr">' + formatPercent(decision.dsr, DSR_DECIMALS) + '</b></div>' +
         '<div class="cb-metric"><span>NDI</span><b>' + formatCurrency(decision.ndi) + '</b></div>' +
-        '<div class="cb-metric"><span>Stress NDI (v2)</span><b>' + formatCurrency(decision.stressNdiV2) + '</b></div>' +
         '<div class="cb-metric"><span class="verdict ' + decisionClass + '">' + decisionText + '</span></div>' +
       '</div></div>';
   }

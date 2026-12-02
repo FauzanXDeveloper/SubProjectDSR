@@ -1,4 +1,4 @@
-/* ---------------- customer details v2 (application form) ---------------- */
+﻿/* ---------------- customer details v2 (application form) ---------------- */
 
 /*
   Additive extension of STEP A. Mounted by renderCustomer() in intake.js.
@@ -119,9 +119,11 @@
       '<div class="dropzone" id="dz-appform">' +
       '<div class="dz-title">Personal Financing-i application form</div>' +
       '<div class="dz-sub">Drop or click &middot; PDF &middot; fills this step automatically</div>' +
+      (App.state.customer.fromAppForm
+        ? '<div class="dz-sub"><button class="link-btn" id="appform-clear" type="button">clear form</button></div>'
+        : '') +
       '<input type="file" id="file-appform" accept=".pdf" style="display:none"></div>' +
       '<div id="dz-appform-msg"></div>' +
-      '<div id="appform-summary" class="appform-summary">' + summaryHtml() + '</div>' +
 
       '<div class="subhead appform-sub">Policy Fields</div>' +
       '<div class="grid c3">' +
@@ -142,29 +144,6 @@
       '</div>';
   }
 
-  function summaryHtml() {
-    var form = App.state.customer.appForm;
-    if (!form) return '';
-    var f = form.fields || {};
-    var bits = [];
-    if (f.name) bits.push('Name: ' + f.name);
-    if (f.ic) bits.push('IC: ' + E.formatIC(f.ic));
-    if (f.employmentStatus || f.employmentType) {
-      bits.push('Employment: ' + [f.employmentStatus, f.employmentType].filter(Boolean).join(' / '));
-    }
-    if (f.dependants != null) bits.push('Dependants: ' + f.dependants);
-    if (f.companyPostcode) bits.push('Postcode: ' + f.companyPostcode);
-    if (f.financingAmount != null) bits.push('Financing: ' + E.formatAmount(f.financingAmount));
-    if (f.tenureMonths != null) bits.push('Tenure: ' + f.tenureMonths + ' months');
-
-    var warnings = (form.warnings || []).length
-      ? '<div class="notice">' + form.warnings.map(esc).join('<br>') + '</div>' : '';
-
-    return '<div class="appform-line"><b>Loaded:</b> ' + esc(form.fileName || 'application form') +
-      '<button class="link-btn" id="appform-clear" type="button">clear</button></div>' +
-      '<div class="appform-fields">' + esc(bits.join(' \u00b7 ')) + '</div>' +
-      warnings;
-  }
 
   /* ---------------- apply the parsed form ---------------- */
 
@@ -293,7 +272,8 @@
 
     var clearBtn = el('appform-clear');
     if (clearBtn) {
-      clearBtn.onclick = function () {
+      clearBtn.onclick = function (ev) {
+        if (ev) ev.stopPropagation();
         clearForm();
         App.renderCustomer();
         App.refreshOutputs();

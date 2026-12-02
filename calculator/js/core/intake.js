@@ -88,6 +88,12 @@
 
     var totals = E.totalCommitments(s.ccris, s.customer.cardType);
 
+    /* Unsecured exposure is measured on balances (outstanding), not instalments. */
+    var unsecuredOutstanding = 0;
+    (s.ccris || []).forEach(function (row) {
+      if (E.isUnsecuredLine(row)) unsecuredOutstanding += Math.abs(num(row.outstanding));
+    });
+
     var btCC = 0, btPF = 0;
     (s.bt || []).forEach(function (r) {
       if (r.type === 'BT') btCC += E.btRepayment(r.outstanding);
@@ -103,6 +109,7 @@
       totalCommitment: totals.total,
       stressTotal: totals.stressTotal,
       unsecuredTotal: totals.unsecuredTotal,
+      unsecuredOutstanding: unsecuredOutstanding,
       btCC: btCC,
       btPF: btPF,
       btTotal: btTotal,

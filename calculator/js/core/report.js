@@ -1,4 +1,4 @@
-/* ---------------- print report ---------------- */
+﻿/* ---------------- print report ---------------- */
 
 (function () {
   'use strict';
@@ -251,7 +251,7 @@ function applicantHtml() {
         ['Tenure', num(tenure) ? num(tenure) + ' months' : '-'],
         ['Profit Rate', res.rateFrac != null ? pct(res.rateFrac, 2) : '-'],
         ['Instalment', fmt(res.instalment)],
-        ['PF Aggregated (no BT)', fmt(res.pfAggregate.totalPF)]
+        ['PF Aggregated (Outstanding)', fmt(res.pfAggregate.totalPF)]
       ], 3) + '</div>';
   }
   function hfBlock(res) {
@@ -298,13 +298,13 @@ function applicantHtml() {
         ['New DSR', pct(r.newDSR, DP)],
         ['Net Income with Assumed Increment (v2)', fmt(r.assumedNetIncome)],
         ['Revised Stress NDI (v2)', fmt(r.stressNdiV2)],
-        ['Existing PF (no BT)', fmt(r.pfAggregate.existingPF)],
+        ['Existing PF (outstanding)', fmt(r.pfAggregate.existingPF)],
         ['New PF (this application)', fmt(r.pfAggregate.newPF)],
-        ['PF Aggregated (no BT)', fmt(r.pfAggregate.totalPF)],
+        ['PF Aggregated (outstanding)', fmt(r.pfAggregate.totalPF)],
         ['Stress Test Combined Instalment', fmt(r.stressCommit)],
         ['Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)],
         ['Stress Test DSR (%)', pct(r.stressDSR, DP)],
-        ['New Commitment Unsecured', fmt(r.unsecCommit)],
+        ['Unsecured Outstanding', fmt(r.unsecOutstanding)],
         ['New DSR Unsecured (%)', pct(r.unsecDSR, DP)]
       ], 2) + '</div>';
   }

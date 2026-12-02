@@ -1,4 +1,4 @@
-/* ---------------- personal financing ---------------- */
+﻿/* ---------------- personal financing ---------------- */
 
 (function () {
   'use strict';
@@ -100,7 +100,7 @@
       tile('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
       tile('Assumed Net Income (v2)', fmt(r.assumedNetIncome)) +
       tile('Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
-      tile('PF Aggregated (no BT)', fmt(r.pfAggregate.totalPF)) +
+      tile('PF Aggregated (Outstanding)', fmt(r.pfAggregate.totalPF)) +
       '</div>';
   }
 
@@ -178,6 +178,7 @@ App.computePF = function () {
     var unsecCommit = Math.max(0, c.unsecuredTotal + instalment - c.btTotal);
     var unsecDSR = c.netIncome > 0 ? unsecCommit / c.netIncome : 0;
     var unsecCap = E.unsecuredCap(c.grossIncome);
+    var unsecOutstanding = c.unsecuredOutstanding + amount;
 
     var v = E.pfVerdict(c.grossIncome, s.customer.cardType, newDSR, ndi);
 
@@ -185,7 +186,10 @@ App.computePF = function () {
     var verdict = rateMissing ? E.VERDICT.NOT_ELIGIBLE
       : (gate !== E.VERDICT.OK ? gate : v.verdict);
 
-    var stressCommit = c.stressTotal + newInst - c.btPF;
+    /* Stress = the normal (after-BT) commitment plus the uplift on floating lines.
+       With no floating lines the uplift is zero, so stress equals the normal result. */
+    var stressUplift = c.stressTotal - c.totalCommitment;
+    var stressCommit = c.grandTotal + newInst + stressUplift;
     var stressDSR = c.netIncome > 0 ? stressCommit / c.netIncome : 0;
     var stressNdi = c.netIncome - stressCommit;
     var sv = E.pfStressVerdict(c.grossIncome, stressDSR);
@@ -202,7 +206,7 @@ App.computePF = function () {
       rows: s.ccris,
       btList: s.bt,
       cardType: s.customer.cardType,
-      newInstalment: newInst
+      newAmount: amount
     });
 
     return {
@@ -212,7 +216,9 @@ App.computePF = function () {
       gate: gate, instalment: instalment,
       newCommitment: newCommitment,
       ndi: ndi, newDSR: newDSR,
-      currentDSR: currentDSR, dsrBeforeBT: dsrBeforeBT, unsecCommit: unsecCommit, unsecDSR: unsecDSR, unsecCap: unsecCap,
+      currentDSR: currentDSR, dsrBeforeBT: dsrBeforeBT, unsecCommit: unsecCommit,
+      unsecOutstanding: unsecOutstanding,
+      unsecDSR: unsecDSR, unsecCap: unsecCap,
       threshold: v.threshold, ndiMin: v.ndiMin, verdict: verdict,
       stressCommit: stressCommit, stressDSR: stressDSR, stressNdi: stressNdi,
       stressVerdict: rateMissing ? E.VERDICT.NOT_ELIGIBLE
@@ -276,7 +282,7 @@ App.computePF = function () {
       rows: applicantRows,
       btList: applicantBt,
       cardType: cardType,
-      newInstalment: instalment
+      newAmount: amount
     });
 
     return {
@@ -367,7 +373,7 @@ App.computePF = function () {
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Unsecured Exposure</span></div>' +
       '<div class="tile-grid">' +
-      tile('New Commitment Unsecured', fmt(r.unsecCommit)) +
+      tile('Unsecured Outstanding', fmt(r.unsecOutstanding)) +
       tile('New DSR Unsecured (%)', fmtPct(r.unsecDSR, DSR_DP)) +
       '</div></div>' +
 
@@ -381,7 +387,6 @@ App.computePF = function () {
       '<div class="tile-grid">' +
       tile('Net Income with Assumed Increment', fmt(r.assumedNetIncome)) +
       tile('Revised Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
-      tile('Cost of Living Factor', r.enh.applied ? (r.costPct).toFixed(4) + '%' : '-') +
       tile('Workplace Location', App.customerDetailsV2
         ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-') +
       tile('Household', App.customerDetailsV2
@@ -389,13 +394,13 @@ App.computePF = function () {
       '</div>' +
 
       '<div class="result-card">' +
-      '<div class="rc-head"><span class="rc-title">PF Aggregated (without BT)</span></div>' +
+      '<div class="rc-head"><span class="rc-title">PF Aggregated (Outstanding)</span></div>' +
       '<div class="tile-grid">' +
       tile('Existing PF', fmt(r.pfAggregate.existingPF)) +
       tile('New PF (this application)', fmt(r.pfAggregate.newPF)) +
       tile('PF Aggregated', fmt(r.pfAggregate.totalPF), 'accent') +
-      tile('PF Aggregated &#247; Net Income', App.computed.netIncome > 0
-        ? fmtPct(r.pfAggregate.totalPF / App.computed.netIncome, DSR_DP) : '-') +
+      tile('PF Aggregated &#247; Net Income (months)', App.computed.netIncome > 0
+        ? (r.pfAggregate.totalPF / App.computed.netIncome).toFixed(2) + 'x' : '-') +
       '</div>' +
       '</div>';
   };
