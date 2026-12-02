@@ -19,12 +19,14 @@
 
       gradeMax: { 4: 20000, 5: 30000, 6: 30000, 7: 40000, 8: 40000, 9: 50000, 10: 50000 },
 
-      /* NDI enhancement (v2) - additive. Does not change the rules above. */
+      /* NDI enhancement (v2) - additive. Does not change the rules above.
+         Keep these numbers identical to the fallback in js/engine/ndiV2.js:
+         this block wins at runtime, so editing only that file changes nothing. */
       ndiV2: {
         increment: { urban: 0.0468, suburban: 0.0374 },
         cost: {
-          urban: { base: 0.0749, h2: 0.4332, h3: 0.6659, h4: 0.7971 },
-          suburban: { base: 0.0755, h2: 0.3404, h3: 0.4870, h4: 0.6316 }
+          urban: { base: 0.0749, h2: 0.3404, h3: 0.4870, h4: 0.6316 },
+          suburban: { base: 0.0755, h2: 0.4332, h3: 0.6659, h4: 0.7971 }
         },
         onMissing: 'none'
       },

@@ -15,11 +15,12 @@
        Stress NDI = NDI - (NDI x cost factor)
        cost factor = base + (base x household add-on)
 
-       Urban base 7.49%   add-ons 43.32% / 66.59% / 79.71%
-       Sub-Urban 7.55%    add-ons 34.04% / 48.70% / 63.16%
+       Urban base 7.49%   add-ons 34.04% / 48.70% / 63.16%
+       Sub-Urban 7.55%    add-ons 43.32% / 66.59% / 79.71%
 
   Policy numbers come from Engine.CONFIG.pf.ndiV2 when present, so a
   PolicyConfig override can re-price them without touching this file.
+  The FALLBACK below must stay identical to that config block.
 */
 
 (function () {
@@ -30,8 +31,8 @@
   var FALLBACK = {
     increment: { urban: 0.0468, suburban: 0.0374 },
     cost: {
-      urban: { base: 0.0749, h2: 0.4332, h3: 0.6659, h4: 0.7971 },
-      suburban: { base: 0.0755, h2: 0.3404, h3: 0.4870, h4: 0.6316 }
+      urban: { base: 0.0749, h2: 0.3404, h3: 0.4870, h4: 0.6316 },
+      suburban: { base: 0.0755, h2: 0.4332, h3: 0.6659, h4: 0.7971 }
     },
     onMissing: 'none'
   };

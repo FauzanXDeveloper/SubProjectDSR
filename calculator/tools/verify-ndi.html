@@ -23,7 +23,8 @@
 <body>
 
 <h1>NDI Enhancement (v2) - calculation verification</h1>
-<p>Expected values are hard-coded from the policy memo. Every row must read PASS before the build is accepted.
+<p>Expected values are hard-coded from the policy memo (revised 2 Dec 2026: the
+   household add-ons for Urban and Sub-Urban were exchanged). Every row must read PASS before the build is accepted.
    Legacy NDI and stress rules are included as regression checks.</p>
 
 <div id="out"></div>
@@ -78,13 +79,13 @@
   h2('1. Revised Stress NDI - NDI RM2,250.00');
   var cases = [
     ['Urban', 'urban', '1', 2081.475],
-    ['Urban', 'urban', '2', 2008.470],
-    ['Urban', 'urban', '3', 1969.254],
-    ['Urban', 'urban', '4', 1947.144],
+    ['Urban', 'urban', '2', 2024.109],
+    ['Urban', 'urban', '3', 1999.403],
+    ['Urban', 'urban', '4', 1975.035],
     ['Sub-Urban', 'suburban', '1', 2080.125],
-    ['Sub-Urban', 'suburban', '2', 2022.300],
-    ['Sub-Urban', 'suburban', '3', 1997.396],
-    ['Sub-Urban', 'suburban', '4', 1972.832]
+    ['Sub-Urban', 'suburban', '2', 2006.535],
+    ['Sub-Urban', 'suburban', '3', 1967.005],
+    ['Sub-Urban', 'suburban', '4', 1944.718]
   ];
   render(['Location', 'Household', 'Cost factor', 'Stress NDI', 'Result'], cases.map(function (c) {
     var r = Engine.ndiV2.compute({ netIncome: 5000, ndi: 2250, location: c[1], household: c[2] });
@@ -165,8 +166,8 @@
   /* ---------------- 6. HF / Home One Account (refinance) ---------------- */
   h2('6. HF NDI and Stress NDI - normal HF and CTF (Home One) refinance');
   var hfCases = [
-    ['Home Financing', 5010, 2563, 'urban', '3', 2447.00, 2141.67],
-    ['Home One Account (CTF)', 5010, 800, 'urban', '3', 4210.00, 3684.69]
+    ['Home Financing', 5010, 2563, 'urban', '3', 2447.00, 2174.46],
+    ['Home One Account (CTF)', 5010, 800, 'urban', '3', 4210.00, 3741.11]
   ];
   render(['Facility', 'Net income', 'New commitment', 'NDI', 'Stress NDI (v2)', 'Result'],
     hfCases.map(function (c) {
