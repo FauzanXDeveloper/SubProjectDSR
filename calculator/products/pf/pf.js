@@ -406,16 +406,31 @@ App.computePF = function () {
       });
   };
 
+  function pfRateLabels(r) {
+    var risk = r.riskGrade != null
+      ? r.riskGrade + ' (iScore ' + r.iScore + ')'
+      : (r.iScore ? 'No grade (iScore ' + r.iScore + ')' : 'iScore missing');
+    var rate = r.deviationUsed
+      ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
+      : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : '-');
+    var epr = r.eprRate != null ? (r.eprRate * 100).toFixed(2) + '%' : '-';
+    return { risk: risk, rate: rate, epr: epr };
+  }
+
   /* Used by the PF + CC combined view. */
   App.pfResultCardHtml = function () {
     var r = App.computePF();
     var computed = App.computed;
+    var labels = pfRateLabels(r);
     return App.resultBlocks.resultCard({
       title: 'Personal Financing',
       dsr: r.newDSR,
       threshold: r.threshold,
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Profit Rate', value: labels.rate },
+        { label: 'EPR', value: labels.epr },
+        { label: 'Risk Rating', value: labels.risk },
         { label: 'Existing Commitment', value: fmt(computed.grandTotal) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
         { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
@@ -432,6 +447,7 @@ App.computePF = function () {
     var net = r.personal.net || 0;
     var currentDsr = net > 0 ? r.existing / net : 0;
     var beforeBtDsr = net > 0 ? (r.existing + (App.computed.btTotal || 0) + r.instalment) / net : 0;
+    var labels = pfRateLabels(r);
 
     return App.resultBlocks.resultCard({
       title: 'Personal Financing',
@@ -439,6 +455,9 @@ App.computePF = function () {
       threshold: r.threshold,
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Profit Rate', value: labels.rate },
+        { label: 'EPR', value: labels.epr },
+        { label: 'Risk Rating', value: labels.risk },
         { label: 'Existing Commitment', value: fmt(r.existing) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
         { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
