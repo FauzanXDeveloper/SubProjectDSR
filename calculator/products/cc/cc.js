@@ -72,7 +72,8 @@
       '<option value="0"' + (!cc.useProposed ? ' selected' : '') + '>Original (system-calculated)</option>' +
       '<option value="1"' + (cc.useProposed ? ' selected' : '') + '>Proposed limit</option></select></div>' +
       '</div>' +
-      '<div id="cc-out"></div>';
+      '<div id="cc-out"></div>' +
+      '<div id="cc-combined"></div>';
     el('panel-cc').innerHTML = cardShell('card-cc', 'Credit Card - Limit &amp; DSR Evaluation', body);
     bindNum('cc-proposed', cc, 'proposedLimit');
     var up = el('cc-useproposed');
@@ -191,7 +192,9 @@ function evaluate(baseCommitment) {
       if (E.isUnsecuredLine(row)) unsecOutstanding += Math.abs(num(row.outstanding));
     });
     unsecOutstanding += active.maxCreditLimit;
-    var unsecuredDsr = pers.net > 0 ? totals.unsecuredTotal / pers.net : 0;
+    var unsecuredDsr = pers.net > 0
+      ? Math.max(0, totals.unsecuredTotal + active.monthlyInstallment - applicantBtTotal(card.applicant)) / pers.net
+      : 0;
     var ccAggregate = E.assetAggregate.compute('cc', {
       rows: rows,
       newAmount: active.maxCreditLimit
@@ -238,6 +241,17 @@ function evaluate(baseCommitment) {
     if (key === 'MAIN') return App.state.ccris || [];
     var joint = App.state.hfJoint[key] || {};
     return joint.ccris || [];
+  }
+
+  function applicantBtTotal(key) {
+    if (key === 'MAIN') return App.computed.btTotal || 0;
+    var btList = (App.state.hfJoint[key] || {}).bt || [];
+    var total = 0;
+    btList.forEach(function (b) {
+      if (b.type === 'BT') total += E.btRepayment(b.outstanding);
+      else total += num(b.repayment);
+    });
+    return total;
   }
 
   function ccResultCardHtml(rc) {
@@ -327,7 +341,9 @@ function evaluate(baseCommitment) {
       household: s.customer.householdSize
     });
     var stressDsrV2 = enh.assumedNetIncome > 0 ? combinedCommit / enh.assumedNetIncome : 0;
-    var unsecDsr = net > 0 ? (computed.unsecuredTotal || 0) / net : 0;
+    var unsecCommit = Math.max(0,
+      (computed.unsecuredTotal || 0) + rc.active.monthlyInstallment - (computed.btTotal || 0));
+    var unsecDsr = net > 0 ? unsecCommit / net : 0;
 
     var v2Workplace = App.customerDetailsV2
       ? (App.customerDetailsV2.workplaceLabel(s.customer.workplaceLocation) || '-') : '-';
@@ -372,6 +388,93 @@ function evaluate(baseCommitment) {
       hfFinancing + '</div>';
   }
 
+  /* PF + CC (no joint applicants): both results and the shared sections under the CC panel. */
+  function combinedPfCcHtml() {
+    var s = App.state;
+    var computed = App.computed;
+    var R = App.resultBlocks;
+    if (!R) return '';
+
+    var pf = App.computePF();
+    var cc = App.computeCC();
+    var a = cc.active;
+    var net = computed.netIncome || 0;
+
+    var pfResult = App.pfResultCardHtml ? App.pfResultCardHtml() : '';
+    var ccResult = ccResultCardHtml({
+      active: a,
+      iScore: s.iScore,
+      card: { useProposed: s.cc.useProposed },
+      existing: computed.grandTotal,
+      newCommitment: cc.afterBT.newCommitment,
+      dsr: cc.afterBT.dsr,
+      threshold: cc.threshold,
+      ndi: cc.afterBT.ndi,
+      currentDsr: net > 0 ? computed.grandTotal / net : 0,
+      beforeBtDsr: cc.beforeBT.dsr
+    });
+
+    var combinedCommit = computed.grandTotal + pf.instalment + a.monthlyInstallment;
+    var uplift = (computed.stressTotal || 0) - (computed.totalCommitment || 0);
+    var stressCommit = combinedCommit + uplift;
+    var stressDsr = net > 0 ? stressCommit / net : 0;
+    var stressNdi = net - stressCommit;
+    var combinedNdi = net - combinedCommit;
+    var enh = E.ndiV2.compute({
+      netIncome: net,
+      ndi: combinedNdi,
+      location: s.customer.workplaceLocation,
+      household: s.customer.householdSize
+    });
+    var stressDsrV2 = enh.assumedNetIncome > 0 ? combinedCommit / enh.assumedNetIncome : 0;
+
+    var unsecCommit = Math.max(0,
+      (computed.unsecuredTotal || 0) + pf.instalment + a.monthlyInstallment - (computed.btTotal || 0));
+    var unsecDsr = net > 0 ? unsecCommit / net : 0;
+    var unsecOutstanding = (computed.unsecuredOutstanding || 0) + num(s.pf.amount) + a.maxCreditLimit;
+
+    var ccAggregate = E.assetAggregate.compute('cc', {
+      rows: s.ccris || [],
+      newAmount: a.maxCreditLimit
+    });
+
+    var v2Workplace = App.customerDetailsV2
+      ? (App.customerDetailsV2.workplaceLabel(s.customer.workplaceLocation) || '-') : '-';
+    var v2Household = App.customerDetailsV2
+      ? (App.customerDetailsV2.householdLabel(s.customer.householdSize) || '-') : '-';
+
+    return pfResult +
+      ccResult +
+      R.stress({
+        old: { commit: stressCommit, ndi: stressNdi, dsr: stressDsr },
+        v2: {
+          applied: enh.applied,
+          assumedNetIncome: enh.assumedNetIncome,
+          stressNdi: enh.stressNdiV2,
+          stressDsr: stressDsrV2,
+          workplace: v2Workplace,
+          household: v2Household
+        }
+      }) +
+      R.unsecured({ outstanding: unsecOutstanding, dsr: unsecDsr }) +
+      R.aggregate({
+        title: 'PF Aggregated (Outstanding)',
+        short: 'PF',
+        existing: pf.pfAggregate.existingPF,
+        newAmount: pf.pfAggregate.newPF,
+        total: pf.pfAggregate.totalPF,
+        netIncome: net
+      }) +
+      R.aggregate({
+        title: 'Credit Card Aggregated (Outstanding)',
+        short: 'Card',
+        existing: ccAggregate.existing,
+        newAmount: ccAggregate.newAmount,
+        total: ccAggregate.total,
+        netIncome: net
+      });
+  }
+
   App.refreshCC = function () {
 
     if (App.mode === 'hf-cc') {
@@ -394,6 +497,15 @@ function evaluate(baseCommitment) {
       });
       return;
     }
+
+    if (App.mode === 'pf-cc') {
+      var outPfCc = el('cc-out');
+      if (outPfCc) outPfCc.innerHTML = '';
+      var combinedPfCell = el('cc-combined');
+      if (combinedPfCell) combinedPfCell.innerHTML = combinedPfCcHtml();
+      return;
+    }
+
     var out = el('cc-out');
     if (!out) return;
     var r = App.computeCC();
@@ -418,7 +530,8 @@ function evaluate(baseCommitment) {
       newAmount: a.maxCreditLimit
     });
     var unsecuredOutstanding = (c.unsecuredOutstanding || 0) + a.maxCreditLimit;
-    var unsecuredDsr = c.netIncome > 0 ? (c.unsecuredTotal || 0) / c.netIncome : 0;
+    var unsecuredCommit = Math.max(0, (c.unsecuredTotal || 0) + instalment - (c.btTotal || 0));
+    var unsecuredDsr = c.netIncome > 0 ? unsecuredCommit / c.netIncome : 0;
 
     var v2Workplace = App.customerDetailsV2
       ? (App.customerDetailsV2.workplaceLabel(App.state.customer.workplaceLocation) || '-') : '-';

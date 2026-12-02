@@ -342,6 +342,12 @@ App.computePF = function () {
     if (eprEl) eprEl.textContent = r.eprRate != null
       ? 'EPR - ' + (r.eprRate * 100).toFixed(2) + '%' : '-';
 
+    /* In PF + CC the results render under the CC panel. */
+    if (App.mode === 'pf-cc') {
+      out.innerHTML = '';
+      return;
+    }
+
     var R = App.resultBlocks;
     var computed = App.computed;
     var v2Workplace = App.customerDetailsV2
@@ -386,6 +392,26 @@ App.computePF = function () {
         total: r.pfAggregate.totalPF,
         netIncome: computed.netIncome
       });
+  };
+
+  /* Used by the PF + CC combined view. */
+  App.pfResultCardHtml = function () {
+    var r = App.computePF();
+    var computed = App.computed;
+    return App.resultBlocks.resultCard({
+      title: 'Personal Financing',
+      dsr: r.newDSR,
+      threshold: r.threshold,
+      cards: [
+        { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
+        { label: 'Existing Commitment', value: fmt(computed.grandTotal) },
+        { label: 'New Commitment', value: fmt(r.newCommitment) },
+        { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
+        { label: 'Current DSR', value: fmtPct(r.currentDSR, DSR_DP) },
+        { label: 'DSR Before BT', value: fmtPct(r.dsrBeforeBT, DSR_DP) },
+        { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
+      ]
+    });
   };
 
   App.registerProduct({
