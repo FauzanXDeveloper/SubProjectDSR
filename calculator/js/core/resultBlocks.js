@@ -79,10 +79,19 @@
 
   function unsecured(options) {
     options = options || {};
+    var outstanding = Number(options.outstanding) || 0;
+    var newAmount = Number(options.newAmount) || 0;
+    var existing = options.existing != null
+      ? Number(options.existing) || 0
+      : outstanding - newAmount;
+    if (existing < 0) existing = 0;
+    if (!existing && newAmount > outstanding) existing = 0;
     return '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Unsecured Exposure</span></div>' +
       '<div class="tile-grid">' +
-      tile('Unsecured Outstanding', fmt(options.outstanding)) +
+      tile('Existing Unsecured', fmt(existing)) +
+      tile('New Unsecured', fmt(newAmount)) +
+      tile('Unsecured Outstanding', fmt(outstanding), 'accent') +
       tile('Unsecured DSR', fmtPct(options.dsr, DP)) +
       '</div></div>';
   }

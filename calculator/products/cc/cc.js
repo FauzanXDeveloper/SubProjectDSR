@@ -299,7 +299,7 @@ function evaluate(baseCommitment) {
           household: v2Household
         }
       }) +
-      R.unsecured({ outstanding: rc.unsecOutstanding, dsr: rc.unsecuredDsr }) +
+      R.unsecured({ outstanding: rc.unsecOutstanding, newAmount: rc.active.maxCreditLimit, dsr: rc.unsecuredDsr }) +
       R.aggregate({
         title: 'Credit Card Aggregated (Outstanding)',
         short: 'Card',
@@ -365,6 +365,7 @@ function evaluate(baseCommitment) {
       }) +
       R.unsecured({
         outstanding: (computed.unsecuredOutstanding || 0) + rc.active.maxCreditLimit,
+        newAmount: rc.active.maxCreditLimit,
         dsr: unsecDsr
       }) +
       R.aggregate({
@@ -456,7 +457,7 @@ function evaluate(baseCommitment) {
           household: v2Household
         }
       }) +
-      R.unsecured({ outstanding: unsecOutstanding, dsr: unsecDsr }) +
+      R.unsecured({ outstanding: unsecOutstanding, newAmount: num(s.pf.amount) + a.maxCreditLimit, dsr: unsecDsr }) +
       R.aggregate({
         title: 'PF Aggregated (Outstanding)',
         short: 'PF',
@@ -568,7 +569,7 @@ function evaluate(baseCommitment) {
           household: v2Household
         }
       }) +
-      R.unsecured({ outstanding: unsecuredOutstanding, dsr: unsecuredDsr }) +
+      R.unsecured({ outstanding: unsecuredOutstanding, newAmount: a.maxCreditLimit, dsr: unsecuredDsr }) +
       R.aggregate({
         title: 'Credit Card Aggregated (Outstanding)',
         short: 'Card',

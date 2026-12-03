@@ -1131,7 +1131,7 @@ App.computeHF = function () {
           household: v2Household
         }
       }) +
-      R.unsecured({ outstanding: unsecOutstanding, dsr: unsecDsr }) +
+      R.unsecured({ outstanding: unsecOutstanding, newAmount: num(pfApp.amount), dsr: unsecDsr }) +
       R.aggregate({
         title: 'PF Aggregated (Outstanding)',
         short: 'PF',

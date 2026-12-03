@@ -307,6 +307,11 @@ App.computePF = function () {
       newAmount: amount
     });
 
+    var unsecCommit = Math.max(0,
+      (App.computed.unsecuredTotal || 0) + instalment - (App.computed.btTotal || 0));
+    var unsecDSR = pers.net > 0 ? unsecCommit / pers.net : 0;
+    var unsecOutstanding = (App.computed.unsecuredOutstanding || 0) + amount;
+
     return {
       app: pfApp, applicant: pfApp.applicant, name: applicantName(pfApp.applicant),
       personal: pers, iScore: iScore, riskGrade: riskGrade,
@@ -314,6 +319,7 @@ App.computePF = function () {
       deviationUsed: deviation > 0, rateFrac: rateFrac,
       amount: amount, months: months, gate: gate, instalment: instalment,
       existing: existing, newCommitment: newCommitment, dsr: dsr, ndi: ndi,
+      unsecOutstanding: unsecOutstanding, unsecDSR: unsecDSR,
       threshold: v.threshold, ndiMin: v.ndiMin, verdict: verdict,
 
       enh: enh,
@@ -405,7 +411,11 @@ App.computePF = function () {
           household: v2Household
         }
       }) +
-      R.unsecured({ outstanding: r.unsecOutstanding, dsr: r.unsecDSR }) +
+      R.unsecured({
+        outstanding: r.unsecOutstanding,
+        newAmount: r.pfAggregate ? r.pfAggregate.newPF : (r.amount || 0),
+        dsr: r.unsecDSR
+      }) +
       R.aggregate({
         title: 'PF Aggregated (Outstanding)',
         short: 'PF',

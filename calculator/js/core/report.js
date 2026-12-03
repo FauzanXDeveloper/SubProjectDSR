@@ -306,6 +306,8 @@ function applicantHtml() {
         ['Stress Test Combined Instalment', fmt(r.stressCommit)],
         ['Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)],
         ['Stress Test DSR (%)', pct(r.stressDSR, DP)],
+        ['Existing Unsecured', fmt(r.unsecOutstanding - (r.pfAggregate ? r.pfAggregate.newPF : 0))],
+        ['New Unsecured', fmt(r.pfAggregate ? r.pfAggregate.newPF : 0)],
         ['Unsecured Outstanding', fmt(r.unsecOutstanding)],
         ['New DSR Unsecured (%)', pct(r.unsecDSR, DP)]
       ], 2) + '</div>';
