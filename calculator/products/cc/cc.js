@@ -114,11 +114,28 @@
     }
   }
 
+
+  /* RG1-RG4 has no multiplier in the policy, so no limit can be priced. */
+  function riskBelowMin(iScore) {
+    var raw = String(iScore == null ? '' : iScore).trim();
+    return raw !== '' && E.multiplierFromIScore(iScore) === null;
+  }
+  function gradeLabel(iScore) {
+    var rg = E.cardRiskGrade(iScore);
+    if (rg) return rg;
+    return String(iScore == null ? '' : iScore).trim() ? 'RG1-RG4' : '-';
+  }
+  function gradeWarning(iScore) {
+    if (!riskBelowMin(iScore)) return '';
+    return '<p class="grade-warn">Risk grade below RG5 has no multiplier in the policy - ' +
+      'no credit limit can be calculated for this score.</p>';
+  }
+
   App.computeCC = function () {
     var s = App.state, c = App.computed;
     var original = E.calculateMaxCreditLimit(c.grossIncome, s.iScore, s.cc.product);
     var active = original;
-    if (s.cc.useProposed && num(s.cc.proposedLimit) > 0) {
+    if (s.cc.useProposed && num(s.cc.proposedLimit) > 0 && !riskBelowMin(s.iScore)) {
       active = E.evaluateProposedLimit(s.cc.proposedLimit, s.cc.product, c.grossIncome, s.iScore);
       active.multiplier = original.multiplier;
     }
@@ -160,7 +177,7 @@ function evaluate(baseCommitment) {
     var iScore = applicantIScore(card.applicant);
     var original = E.calculateMaxCreditLimit(pers.gross, iScore, card.product);
     var active = original;
-    if (card.useProposed && num(card.proposedLimit) > 0) {
+    if (card.useProposed && num(card.proposedLimit) > 0 && !riskBelowMin(iScore)) {
       active = E.evaluateProposedLimit(card.proposedLimit, card.product, pers.gross, iScore);
       active.multiplier = original.multiplier;
     }
@@ -256,16 +273,15 @@ function evaluate(baseCommitment) {
 
   function ccResultCardHtml(rc) {
     var a = rc.active;
-    var rg = E.cardRiskGrade(rc.iScore);
-    var rgLabel = rg ? rg
-      : (rc.iScore ? 'Below RG5' : '-');
+    var rgLabel = gradeLabel(rc.iScore);
+    var below = riskBelowMin(rc.iScore);
 
     return App.resultBlocks.resultCard({
       title: 'Credit Card',
       dsr: rc.dsr,
       threshold: rc.threshold,
       cards: [
-        { label: 'Credit Card Risk Grade', value: rgLabel, cls: 'accent' },
+        { label: 'Credit Card Risk Grade', value: rgLabel, cls: below ? 'bad' : 'accent' },
         { label: 'Max Credit Limit', value: fmt(a.maxCreditLimit), cls: 'accent' },
         { label: 'Card Instalment (1%)', value: fmt(a.monthlyInstallment) },
         { label: 'Existing Commitment', value: fmt(rc.existing) },
@@ -275,7 +291,7 @@ function evaluate(baseCommitment) {
         { label: 'DSR Before BT', value: fmtPct(rc.beforeBtDsr, DSR_DP) },
         { label: 'DSR After BT', value: fmtPct(rc.dsr, DSR_DP) }
       ]
-    });
+    }) + gradeWarning(rc.iScore);
   }
 
   function ccCardResultHtml(rc) {
@@ -512,10 +528,8 @@ function evaluate(baseCommitment) {
     var r = App.computeCC();
     var a = r.active;
 
-    var cardRG = E.cardRiskGrade(App.state.iScore);
-    var rgLabel = cardRG
-      ? cardRG
-      : (App.state.iScore ? 'Below RG5' : '-');
+    var rgLabel = gradeLabel(App.state.iScore);
+    var gradeBelow = riskBelowMin(App.state.iScore);
     var c = App.computed;
     var R = App.resultBlocks;
     var currentDSR = c.netIncome > 0 ? c.grandTotal / c.netIncome : 0;
@@ -547,7 +561,7 @@ function evaluate(baseCommitment) {
       '<div class="pf-summary">' +
       R.hero({ dsr: r.afterBT.dsr, label: 'New DSR' }) +
       R.cards([
-        { label: 'Credit Card Risk Grade', value: rgLabel, cls: 'accent' },
+        { label: 'Credit Card Risk Grade', value: rgLabel, cls: gradeBelow ? 'bad' : 'accent' },
         { label: 'Max Credit Limit', value: fmt(a.maxCreditLimit), cls: 'accent' },
         { label: 'Card Instalment (1%)', value: fmt(instalment) },
         { label: 'Existing Commitment', value: fmt(c.grandTotal) },
@@ -557,6 +571,7 @@ function evaluate(baseCommitment) {
         { label: 'DSR Before BT', value: fmtPct(r.beforeBT.dsr, DSR_DP) },
         { label: 'DSR After BT', value: fmtPct(r.afterBT.dsr, DSR_DP) }
       ]) +
+      gradeWarning(App.state.iScore) +
       '</div></div>' +
       R.stress({
         old: { commit: stressCommit, ndi: stressNdi, dsr: stressDsr },
