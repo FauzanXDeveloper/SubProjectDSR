@@ -1239,6 +1239,7 @@ App.computeHF = function () {
       var pfInstTotal = 0;
       var unsecExisting = App.computed.unsecuredOutstanding || 0;
       var unsecCommitBase = App.computed.unsecuredTotal || 0;
+      var unsecBtTotal = App.computed.btTotal || 0;
       if (App.mode === 'pf-hf') {
         (s.pf.apps || []).forEach(function (pfAppRow) {
           pfNewUnsecured += num(pfAppRow.amount);
@@ -1246,17 +1247,22 @@ App.computeHF = function () {
         });
       }
       if (App.mode === 'pf-hf' || App.mode === 'hf') {
-        /* joint applicants carry their own unsecured lines */
+        /* joint applicants carry their own unsecured lines, class and transfers */
         ['A', 'B'].forEach(function (k) {
           var ja = s.hfJoint && s.hfJoint[k];
           if (!ja || !ja.enabled) return;
+          var jaGross = applicantPersonalIncome(k).gross;
+          var jaType = jaGross >= E.CONFIG.classBreak ? 'TYPE B' : 'TYPE A';
           (ja.ccris || []).forEach(function (row) {
             if (E.isUnsecuredLine(row)) unsecExisting += Math.abs(num(row.outstanding));
           });
-          unsecCommitBase += E.totalCommitments(ja.ccris || [], ja.cardType, 'HF').unsecuredTotal;
+          (ja.bt || []).forEach(function (b) {
+            unsecBtTotal += b.type === 'BT' ? E.btRepayment(b.outstanding) : num(b.repayment);
+          });
+          unsecCommitBase += E.totalCommitments(ja.ccris || [], jaType, 'HF').unsecuredTotal;
         });
       }
-      var unsecCommit = Math.max(0, unsecCommitBase + pfInstTotal - (App.computed.btTotal || 0));
+      var unsecCommit = Math.max(0, unsecCommitBase + pfInstTotal - unsecBtTotal);
       unsecuredDsr = netIncome > 0 ? unsecCommit / netIncome : 0;
       var unsecOutstandingTotal = unsecExisting + pfNewUnsecured;
 

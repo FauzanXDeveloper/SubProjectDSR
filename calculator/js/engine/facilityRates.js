@@ -24,8 +24,11 @@
   function isUnsecuredLine(row) {
     var f = String(row.facility || '').toUpperCase().trim();
     var col = String(row.collateral || '').toUpperCase().trim();
-    return col === 'CLEAN' &&
-      Object.prototype.hasOwnProperty.call(UNSECURED_FACILITIES, f);
+    if (!Object.prototype.hasOwnProperty.call(UNSECURED_FACILITIES, f)) return false;
+    /* A credit card is unsecured whatever the collateral field says; manually
+       added rows often leave that field blank. */
+    if (f === 'CRDTCARD') return true;
+    return col === 'CLEAN';
   }
 
   function isBtEligibleLine(row) {

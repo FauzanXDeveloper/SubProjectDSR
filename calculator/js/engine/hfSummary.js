@@ -29,7 +29,7 @@
       var btCC = 0, btPF = 0;
       (a.bt || []).forEach(function (r) {
 
-        if (r.type === 'BT') btCC += Math.abs(num(r.outstanding)) * (Engine.CONFIG.ccris.btRatePct / 100);
+        if (r.type === 'BT') btCC += Engine.btRepayment(r.outstanding);
         else btPF += num(r.repayment);
       });
       var l56 = btCC + btPF;

@@ -38,7 +38,7 @@
   function ccDsrThreshold(grossIncome) {
     var c = CFG();
     if (grossIncome < c.dsrMidMin) return c.dsrLow;
-    if (grossIncome <= c.dsrHighMin) return c.dsrMid;
+    if (grossIncome < c.dsrHighMin) return c.dsrMid;
     return c.dsrHigh;
   }
 
@@ -50,8 +50,7 @@
 
     var sc = CFG().salaryCap;
     var capped = rawMaxLimit;
-    if ((product === 'VISA_PLATINUM' || product === 'BOTH')
-        && grossIncome >= sc.minIncome && grossIncome <= sc.maxIncome) {
+    if (grossIncome >= sc.minIncome && grossIncome <= sc.maxIncome) {
       capped = Math.min(rawMaxLimit, grossIncome * sc.multiplier);
     }
 
@@ -71,15 +70,25 @@
     };
   }
 
-  function evaluateProposedLimit(proposedLimit, product) {
+  function evaluateProposedLimit(proposedLimit, product, grossIncome, iScore) {
     var limit = parseFloat(String(proposedLimit == null ? '' : proposedLimit).replace(/[,\s%]/g, '')) || 0;
     var min = cardMin(product);
+    var multiplier = multiplierFromIScore(iScore);
+
+    /* A typed limit overrides the calculated amount, not the policy gates. */
+    var sc = CFG().salaryCap;
+    var withinCap = true;
+    if (grossIncome >= sc.minIncome && grossIncome <= sc.maxIncome) {
+      withinCap = limit <= grossIncome * sc.multiplier;
+    }
     return {
       maxCreditLimit: limit,
       monthlyInstallment: Math.ceil(limit * (CFG().instalmentPct / 100)),
-      isEligibleByLimit: limit >= min && limit <= CFG().cardMax,
+      isEligibleByLimit: multiplier !== null && withinCap
+        && limit >= min && limit <= CFG().cardMax,
       cardMin: min,
-      cardMax: CFG().cardMax
+      cardMax: CFG().cardMax,
+      multiplier: multiplier
     };
   }
   Engine.cardMin = cardMin;

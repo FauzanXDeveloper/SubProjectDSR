@@ -119,7 +119,7 @@
     var original = E.calculateMaxCreditLimit(c.grossIncome, s.iScore, s.cc.product);
     var active = original;
     if (s.cc.useProposed && num(s.cc.proposedLimit) > 0) {
-      active = E.evaluateProposedLimit(s.cc.proposedLimit, s.cc.product);
+      active = E.evaluateProposedLimit(s.cc.proposedLimit, s.cc.product, c.grossIncome, s.iScore);
       active.multiplier = original.multiplier;
     }
     var threshold = E.ccDsrThreshold(c.grossIncome) / 100;
@@ -161,7 +161,7 @@ function evaluate(baseCommitment) {
     var original = E.calculateMaxCreditLimit(pers.gross, iScore, card.product);
     var active = original;
     if (card.useProposed && num(card.proposedLimit) > 0) {
-      active = E.evaluateProposedLimit(card.proposedLimit, card.product);
+      active = E.evaluateProposedLimit(card.proposedLimit, card.product, pers.gross, iScore);
       active.multiplier = original.multiplier;
     }
     var threshold = E.ccDsrThreshold(pers.gross) / 100;

@@ -50,6 +50,11 @@
   }
 
   function applicantPersonalIncome(key) {
+    /* MAIN must use the same income the PF/CC modules already computed, so a
+       BIZMAN main applicant does not get two different incomes. */
+    if (key === 'MAIN' && App.computed && App.computed.grossIncome != null) {
+      return { gross: App.computed.grossIncome || 0, net: App.computed.netIncome || 0 };
+    }
     var inc = E.calcHFIncomeMixed([applicantIncomeParts(key)]);
     return { gross: inc.grossIncome || 0, net: inc.netIncome || 0 };
   }
