@@ -403,6 +403,17 @@ function decisionSummary(mode) {
   };
 }
 
+
+/* The calculator reports figures only - drop any legacy verdict labels. */
+function stripVerdicts(value) {
+  if (!value || typeof value !== 'object') return value;
+  Object.keys(value).forEach(function (k) {
+    if (k === 'verdict') value[k] = null;
+    else stripVerdicts(value[k]);
+  });
+  return value;
+}
+
 /* ---------------- case runner ---------------- */
 var index = [];
 
@@ -487,6 +498,8 @@ function runCase(moduleName, caseId, description, mode, build) {
     hasNaN: /NaN|Infinity/.test(jsonText)
   };
 
+  stripVerdicts(result);
+
   var dir = path.join(OUT_ROOT, moduleName);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, caseId + '.json'), JSON.stringify(result, null, 2), 'utf8');
@@ -494,12 +507,7 @@ function runCase(moduleName, caseId, description, mode, build) {
   index.push({
     caseId: caseId,
     module: moduleName,
-    description: description,
-    verdict: (result.pf && result.pf.verdict) || (result.hf && result.hf.verdict) || (result.cc && result.cc.verdict) ||
-      (result.decision && result.decision.verdict) ||
-      (result.decision && result.decision.applicants ? result.decision.applicants.map(function (a) {
-        return a.key + ':' + (a.approved ? 'APPROVED' : 'REJECTED');
-      }).join(' ') : '')
+    description: description
   });
 }
 
@@ -788,4 +796,4 @@ fs.writeFileSync(path.join(OUT_ROOT, 'index.json'), JSON.stringify({
 }, null, 2), 'utf8');
 
 console.log('Generated ' + index.length + ' cases into ' + OUT_ROOT);
-index.forEach(function (c) { console.log('  ' + c.caseId + '  ' + c.verdict + '  ' + c.description); });
+index.forEach(function (c) { console.log('  ' + c.caseId + '  ' + c.description); });

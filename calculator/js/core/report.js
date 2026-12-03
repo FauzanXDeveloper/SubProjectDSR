@@ -397,24 +397,22 @@ function decisionHtml(mode) {
           '<td class="num">' + fmt(r.net) + '</td>' +
           '<td class="num">' + fmt(r.ndi) + '</td>' +
           '<td class="num">' + fmt(r.stressNdiV2) + '</td>' +
-          '<td class="num">' + pct(r.dsr, DP) + '</td>' +
-          '<td>' + decPillOk(r.ok, r.labelProds || r.prods) + '</td></tr>';
+          '<td class="num">' + pct(r.dsr, DP) + '</td></tr>';
       }).join('');
       var tbl = '<table class="rep-tbl rep-dec-tbl"><thead><tr>' +
         '<th>Applicant</th><th class="num">New Commitment</th><th class="num">Personal Net</th>' +
         '<th class="num">NDI</th><th class="num">Stress NDI (v2)</th>' +
-        '<th class="num">DSR</th><th>Decision</th></tr></thead><tbody>' + body + '</tbody></table>';
+        '<th class="num">DSR</th></tr></thead><tbody>' + body + '</tbody></table>';
       return section('Combined Decision',
         '<div class="rep-dec-note">Home instalment ' + fmt(d.hfInst) + ' split &divide; ' + d.N + '</div>' + tbl);
     }
 
     var extra = d.multi ? ('<div class="rep-dec-parts">' + d.parts.map(function (p) {
-      return esc(p.label) + ': ' + (E.verdictLabel(p.verdict) || '-');
+      return esc(p.label) + ': ' + fmt(p.amount);
     }).join('  &middot;  ') + '</div>') : '';
     var finalLine = '<div class="rep-dec-final"><span>New DSR ' + pct(d.dsr, DP) + '</span>' +
       '<span>NDI ' + fmt(d.ndi) + '</span>' +
-      '<span>Stress NDI (v2) ' + fmt(d.stressNdiV2) + '</span>' +
-      decPill(d.verdict, d.labelProds || d.prods) + '</div>';
+      '<span>Stress NDI (v2) ' + fmt(d.stressNdiV2) + '</span></div>';
     return section(d.multi ? 'Combined Decision' : 'Application Summary', extra + finalLine);
   }
 

@@ -321,9 +321,6 @@ function buildPerApplicantBanner(decision) {
         buildText.push('existing ' + formatCurrency(row.existing));
       }
 
-      var labelProducts = row.labelProds || row.prods;
-      var verdictText = (row.ok ? 'APPROVED ' : 'REJECTED ') + labelProducts.join(' + ');
-
       return '<div class="cb-person">' +
         '<div class="cb-who">' +
           '<div class="cb-name">' + escapeHtml(row.name) + '</div>' +
@@ -333,7 +330,6 @@ function buildPerApplicantBanner(decision) {
         '<div class="cb-metric"><span>Personal net</span><b>' + formatCurrency(row.net) + '</b></div>' +
         '<div class="cb-metric"><span>NDI</span><b>' + formatCurrency(row.ndi) + '</b></div>' +
         '<div class="cb-metric"><span>DSR</span><b class="cb-dsr">' + formatPercent(row.dsr, DSR_DECIMALS) + '</b></div>' +
-        '<div class="cb-metric"><span class="verdict ' + (row.ok ? 'ok' : 'fail') + '">' + verdictText + '</span></div>' +
       '</div>';
     }).join('');
 
@@ -349,14 +345,9 @@ function buildPerApplicantBanner(decision) {
 
     var partsHtml = decision.parts.map(function (part) {
 
-      var partVerdict = decision.multi ? ' (' + (verdictLabel(part.verdict) || '-') + ')' : '';
-      return '<div class="cb-metric"><span>' + escapeHtml(part.label) + partVerdict + '</span>' +
+      return '<div class="cb-metric"><span>' + escapeHtml(part.label) + '</span>' +
         '<b>' + formatCurrency(part.amount) + '</b></div>';
     }).join('');
-
-    var labelProducts = decision.labelProds || decision.prods;
-    var decisionText = (verdictLabel(decision.verdict) || 'PENDING') + ' ' + labelProducts.join(' + ');
-    var decisionClass = verdictClass(decision.verdict) || 'warn';
 
     return '<div class="combined-banner">' +
       '<div class="cb-title">' + escapeHtml(title) + '</div>' +
@@ -364,7 +355,6 @@ function buildPerApplicantBanner(decision) {
         '<div class="cb-metric"><span>New commitment</span><b>' + formatCurrency(decision.commitment) + '</b></div>' +
         '<div class="cb-metric"><span>New DSR</span><b class="cb-dsr">' + formatPercent(decision.dsr, DSR_DECIMALS) + '</b></div>' +
         '<div class="cb-metric"><span>NDI</span><b>' + formatCurrency(decision.ndi) + '</b></div>' +
-        '<div class="cb-metric"><span class="verdict ' + decisionClass + '">' + decisionText + '</span></div>' +
       '</div></div>';
   }
 

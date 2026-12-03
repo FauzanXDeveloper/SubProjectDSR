@@ -542,10 +542,10 @@ function evaluate(baseCommitment) {
     out.innerHTML =
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">Result' + (App.state.cc.useProposed ? ' (proposed limit)' : '') + '</span>' +
-      (App.mode === 'cc' ? '' : '<span><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></span>') +
+      '' +
       '</div>' +
       '<div class="pf-summary">' +
-      R.hero({ dsr: r.afterBT.dsr, threshold: r.threshold, label: 'New DSR' }) +
+      R.hero({ dsr: r.afterBT.dsr, label: 'New DSR' }) +
       R.cards([
         { label: 'Credit Card Risk Grade', value: rgLabel, cls: 'accent' },
         { label: 'Max Credit Limit', value: fmt(a.maxCreditLimit), cls: 'accent' },

@@ -1054,9 +1054,6 @@ App.computeHF = function () {
     return App.resultBlocks.resultCard({
       title: title || 'Result',
       dsr: r.newDSR,
-      threshold: r.threshold,
-      headRight: (showVerdict && r.verdict && App.mode !== 'hf')
-        ? '<span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span>' : '',
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
         { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
@@ -1315,7 +1312,6 @@ App.computeHF = function () {
     return App.resultBlocks.resultCard({
       title: 'Home Financing',
       dsr: r.newDSR,
-      threshold: r.threshold,
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
         { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
@@ -1437,7 +1433,7 @@ App.computeHF = function () {
         tile('Selling Price @ Ceiling', fmt(r.sellingPrice), 'accent') +
         tile('Instalment @ Ceiling', fmt(r.instalmentCeiling)) +
         tile('Instalment @ Effective', fmt(r.instalmentEffective), 'good') +
-        '</div><p><span class="verdict ' + (r.mrttFecRatio <= 0.05 ? 'ok' : 'fail') + '">' + r.note + '</span></p>';
+        '</div>';
     } else if (tab === 'fixed') {
       var f = hp.fixed;
       var rf = E.hfFixed({
@@ -1453,7 +1449,7 @@ App.computeHF = function () {
         tile('Total MOF', fmtPct(rf.totalMOF)) +
         tile('Selling Price', fmt(rf.sellingPrice), 'accent') +
         tile('Monthly Instalment', fmt(rf.instalment), 'good') +
-        '</div><p><span class="verdict ' + (rf.entryRatio <= 0.05 ? 'ok' : 'fail') + '">' + rf.note + '</span></p>';
+        '</div>';
     } else if (tab === 'puc') {
       var pz = hp.puc;
       var rp = E.hfPUC({
@@ -1472,7 +1468,7 @@ App.computeHF = function () {
         tile('Grace Monthly Profit @ Effective', fmt(rp.graceMonthlyEffective)) +
         tile('Instalment @ Ceiling (after grace)', fmt(rp.instalmentCeiling)) +
         tile('Instalment @ Effective (after grace)', fmt(rp.instalmentEffective), 'good') +
-        '</div><p><span class="verdict ' + (rp.mrttFecRatio <= 0.05 ? 'ok' : 'fail') + '">' + rp.note + '</span></p>';
+        '</div>';
     } else if (tab === 'homeone') {
       var ho = hp.homeOne;
       var rh = E.hfHomeOne({
@@ -1522,7 +1518,7 @@ App.computeHF = function () {
         tile('Blended Effective Rate', fmtPct(rh.blendedRate, 3), 'accent') +
         tile('Total Monthly Instalment (Effective)', fmt(tt.instalmentEffective), 'good') +
         '</div>' +
-        '<p><span class="verdict ' + (rh.mrttFecRatio <= 0.05 ? 'ok' : 'fail') + '">' + rh.note + '</span></p>';
+        '';
     }
     out.innerHTML = html;
   }

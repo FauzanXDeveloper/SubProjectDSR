@@ -99,8 +99,6 @@
     var rateLabel = r.deviationUsed ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
       : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : 'NA');
     return '<div class="subhead">' + esc(r.name) + ' - result</div>' +
-      '<p><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></p>' +
-      gauge(r.dsr, r.threshold) +
       '<div class="tile-grid" style="margin-top:10px">' +
       tile('Risk Rating', rgLabel, 'accent') +
       tile('Personal Gross', fmt(r.personal.gross)) +
@@ -108,7 +106,7 @@
       tile('Monthly Instalment', fmt(r.instalment), 'accent') +
       tile('Existing Commitment', fmt(r.existing)) +
       tile('New DSR', fmtPct(r.dsr, DSR_DP)) +
-      tile('NDI', fmt(r.ndi), r.ndi >= r.ndiMin ? 'good' : 'accent') +
+      tile('NDI', fmt(r.ndi)) +
       tile('Net Income Increament (v2)', fmt(r.assumedNetIncome)) +
       tile('Stress NDI (v2)', fmt(r.stressNdiV2), r.enh.applied ? 'accent' : '') +
       tile('PF Aggregated (Outstanding)', fmt(r.pfAggregate.totalPF)) +
@@ -399,16 +397,14 @@ App.computePF = function () {
 
     out.innerHTML =
       '<div class="result-card">' +
-      '<div class="rc-head"><span class="rc-title">Result</span>' +
-      (App.mode === 'pf' ? '' : '<span><span class="verdict ' + vClass(r.verdict) + '">' + vLabel(r.verdict) + '</span></span>') +
-      '</div>' +
+      '<div class="rc-head"><span class="rc-title">Result</span></div>' +
       '<div class="pf-summary">' +
       R.hero({ dsr: r.newDSR, threshold: r.threshold, label: 'New DSR' }) +
       R.cards([
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
         { label: 'Existing Commitment', value: fmt(computed.grandTotal) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
-        { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
+        { label: 'NDI', value: fmt(r.ndi) },
         { label: 'Current DSR', value: fmtPct(r.currentDSR, DSR_DP) },
         { label: 'DSR Before BT', value: fmtPct(r.dsrBeforeBT, DSR_DP) },
         { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
@@ -467,7 +463,7 @@ App.computePF = function () {
         { label: 'Risk Rating', value: labels.risk },
         { label: 'Existing Commitment', value: fmt(computed.grandTotal) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
-        { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
+        { label: 'NDI', value: fmt(r.ndi) },
         { label: 'Current DSR', value: fmtPct(r.currentDSR, DSR_DP) },
         { label: 'DSR Before BT', value: fmtPct(r.dsrBeforeBT, DSR_DP) },
         { label: 'DSR After BT', value: fmtPct(r.newDSR, DSR_DP) }
@@ -494,7 +490,7 @@ App.computePF = function () {
         { label: 'Risk Rating', value: labels.risk },
         { label: 'Existing Commitment', value: fmt(r.existing) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
-        { label: 'NDI', value: fmt(r.ndi), cls: r.ndi >= r.ndiMin ? 'good' : 'accent' },
+        { label: 'NDI', value: fmt(r.ndi) },
         { label: 'Current DSR', value: fmtPct(currentDsr, DSR_DP) },
         { label: 'DSR Before BT', value: fmtPct(beforeBtDsr, DSR_DP) },
         { label: 'DSR After BT', value: fmtPct(r.dsr, DSR_DP) }

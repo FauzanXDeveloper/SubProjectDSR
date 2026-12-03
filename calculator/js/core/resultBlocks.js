@@ -22,18 +22,10 @@
 
   function hero(options) {
     var dsr = Number(options.dsr) || 0;
-    var threshold = Number(options.threshold) || 0;
-    var over = dsr > threshold;
     return '<div class="pf-hero">' +
       '<div class="pf-hero-main">' +
       '<div class="pf-hero-label">' + (options.label || 'New DSR') + '</div>' +
       '<div class="pf-hero-value">' + fmtPct(dsr, DP) + '</div>' +
-      '<div class="pf-hero-note">Threshold ' + (threshold > 0 ? fmtPct(threshold, 0) : '-') + '</div>' +
-      '</div>' +
-      '<div class="pf-hero-meter">' +
-      '<div class="gauge"><div class="fill' + (over ? ' over' : '') +
-      '" style="width:' + Math.min(100, Math.max(0, dsr * 100)) + '%"></div></div>' +
-      '<div class="pf-hero-note">' + (over ? 'Above threshold' : 'Within threshold') + '</div>' +
       '</div></div>';
   }
 
