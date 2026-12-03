@@ -754,7 +754,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   #print-report {
     display: block;
     padding: 0 14mm;
-    color: #111111;
+    color: #000000;
     font-size: 9.5px;
     line-height: 1.38;
     background: #fff;
@@ -795,16 +795,16 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   .rep-logo { height: 34px; width: auto; }
   .rep-head-txt { flex: 1; text-align: left; }
   .rep-title { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
-  .rep-sub { font-size: 10px; color: #555555; margin-top: 1px; }
-  .rep-head-meta { text-align: right; font-size: 9px; color: #555555; }
+  .rep-sub { font-size: 10px; color: #000000; margin-top: 1px; }
+  .rep-head-meta { text-align: right; font-size: 9px; color: #000000; }
   .rep-head-meta div { margin-bottom: 1px; }
   .rep-head-meta span {
     display: block; font-size: 7.5px; text-transform: uppercase;
-    letter-spacing: .06em; color: #888888;
+    letter-spacing: .06em; color: #000000;
   }
 
   /* sections: flat, no boxes */
-  .rep-sec { margin: 0 0 7px; break-inside: avoid; }
+  .rep-sec { margin: 0 0 18px; break-inside: avoid; }
   .rep-h2 {
     font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
     margin: 0 0 4px; padding-bottom: 2px; border-bottom: 1px solid #BBBBBB;
@@ -816,7 +816,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     display: flex; justify-content: space-between; gap: 8px;
     padding: 1px 0; border-bottom: 1px dotted #E4E4E4;
   }
-  .rep-dl-item dt { color: #666666; }
+  .rep-dl-item dt { color: #000000; }
   .rep-dl-item dd {
     margin: 0; font-weight: 600; text-align: right;
     font-variant-numeric: tabular-nums;
@@ -829,7 +829,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     padding: 1px 0; border-bottom: 1px dotted #E4E4E4;
     background: none; border-radius: 0;
   }
-  .rep-fig-l { font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; color: #666666; }
+  .rep-fig-l { font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; color: #000000; }
   .rep-fig-v { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
   .rep-prod { border: 0; padding: 0; margin: 0 0 9px; break-inside: avoid; }
@@ -856,10 +856,10 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     font-weight: 700; background: #F4F4F4; border-top: 1px solid #111111;
   }
 
-  .rep-dec-note { font-size: 9px; color: #666666; margin-bottom: 4px; }
+  .rep-dec-note { font-size: 9px; color: #000000; margin-bottom: 4px; }
   .rep-dec-tbl { margin-bottom: 6px; }
   .rep-dec-tbl td { vertical-align: middle; }
-  .rep-dec-build { font-size: 8px; color: #666666; }
+  .rep-dec-build { font-size: 8px; color: #000000; }
   .rep-dec-parts { font-size: 9.5px; margin-bottom: 4px; font-weight: 600; }
   .rep-dec-final {
     display: flex; align-items: center; gap: 14px;
@@ -869,12 +869,12 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
   }
 
-  .rep-empty { color: #666666; font-style: italic; }
+  .rep-empty { color: #000000; font-style: italic; }
 
   .rep-foot {
     position: fixed; left: 14mm; right: 14mm; bottom: 8mm;
     padding-top: 4px; border-top: 1px solid #CCCCCC;
-    font-size: 7.5px; line-height: 1.5; color: #777777; text-align: center;
+    font-size: 7.5px; line-height: 1.5; color: #000000; text-align: center;
     background: #fff;
   }
 

@@ -381,6 +381,49 @@ function applicantHtml() {
       esc((ok ? 'APPROVED' : 'REJECTED') + (prods && prods.length ? ' ' + prods.join(' + ') : '')) + '</span>';
   }
 
+
+  /* ---------------- stress test ---------------- */
+  function stressHtml(mode) {
+    var c = App.computed;
+    var net = c.netIncome || 0;
+    var uplift = (c.stressTotal || 0) - (c.totalCommitment || 0);
+    var loc = App.state.customer.workplaceLocation;
+    var hh = App.state.customer.householdSize;
+    var rows = [];
+
+    function add(label, commit, ndi, newCommit, baseNet) {
+      var base = baseNet == null ? net : baseNet;
+      var dsr = base > 0 ? commit / base : 0;
+      var enh = E.ndiV2.compute({ netIncome: base, ndi: ndi, location: loc, household: hh });
+      var dsrV2 = enh.assumedNetIncome > 0 ? newCommit / enh.assumedNetIncome : 0;
+      rows.push({ cells: [label, fmt(commit), fmt(ndi), pct(dsr, DP),
+        fmt(enh.stressNdiV2), pct(dsrV2, DP)] });
+    }
+
+    if (mode.indexOf('pf') !== -1) {
+      var pf = App.computePF();
+      add('Personal Financing', pf.stressCommit, pf.stressNdi, pf.newCommitment);
+    }
+    if (mode.indexOf('hf') !== -1) {
+      var hf = App.computeHF();
+      var proposed = hf.ctf !== 0 ? hf.ctf : hf.instalment;
+      var commitHF = hf.grandTotal + proposed + uplift;
+      var netHF = (hf.income && hf.income.netIncome) || net;
+      add('Home Financing', commitHF, netHF - commitHF, hf.newCommitment, netHF);
+    }
+    if (mode.indexOf('cc') !== -1) {
+      var cc = App.computeCC();
+      var inst = cc.active ? cc.active.monthlyInstallment : 0;
+      var commitCC = c.grandTotal + inst + uplift;
+      add('Credit Card', commitCC, net - commitCC, cc.afterBT ? cc.afterBT.newCommitment : 0);
+    }
+
+    if (!rows.length) return '';
+    return section('Stress Test', tableRows(
+      ['Facility', 'Stress Commitment', 'Stress NDI', 'Stress DSR',
+       'Stress NDI (v2)', 'Stress DSR (v2)'], rows));
+  }
+
   /* ---------------- decision ---------------- */
 function decisionHtml(mode) {
     if (!App.combinedDecisionData) return '';
@@ -434,6 +477,7 @@ App.buildPrintReport = function () {
       commitmentsHtml() +
       incomeHtml() +
       productsHtml(mode) +
+      stressHtml(mode) +
       decisionHtml(mode));
   };
 
