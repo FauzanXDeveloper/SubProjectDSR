@@ -251,9 +251,14 @@ function pfSummary() {
     },
     v2: {
       applied: r.enh.applied, assumedNetIncome: money(r.assumedNetIncome),
-      stressNDI: money(r.stressNdiV2), costPct: money(r.costPct)
+      stressNDI: money(r.stressNdiV2),
+      costPct: money(r.enh && r.enh.costPct != null ? r.enh.costPct : r.costPct)
     },
-    unsecured: { outstanding: money(r.unsecOutstanding), dsr: ratio(r.unsecDSR) },
+    unsecured: {
+      existing: money(r.unsecOutstanding - r.pfAggregate.newPF),
+      newAmount: money(r.pfAggregate.newPF),
+      outstanding: money(r.unsecOutstanding), dsr: ratio(r.unsecDSR)
+    },
     pfAggregate: {
       existing: money(r.pfAggregate.existingPF),
       newPF: money(r.pfAggregate.newPF),
@@ -277,7 +282,8 @@ function pfAppSummary(app) {
     stressNDI: money(r.stressNdiV2),
     v2: {
       applied: r.enh.applied, assumedNetIncome: money(r.assumedNetIncome),
-      stressNDI: money(r.stressNdiV2), costPct: money(r.costPct)
+      stressNDI: money(r.stressNdiV2),
+      costPct: money(r.enh && r.enh.costPct != null ? r.enh.costPct : r.costPct)
     },
     pfAggregate: { total: money(r.pfAggregate.totalPF) }
   };
@@ -353,9 +359,14 @@ function ccSummary() {
     },
     v2: {
       applied: r.enh.applied, assumedNetIncome: money(r.assumedNetIncome),
-      stressNDI: money(r.stressNdiV2), costPct: money(r.costPct)
+      stressNDI: money(r.stressNdiV2),
+      costPct: money(r.enh && r.enh.costPct != null ? r.enh.costPct : r.costPct)
     },
-    unsecured: { outstanding: money((c.unsecuredOutstanding || 0) + a.maxCreditLimit), dsr: ratio(net > 0 ? unsecCommit / net : 0) },
+    unsecured: {
+      existing: money(c.unsecuredOutstanding || 0), newAmount: money(a.maxCreditLimit),
+      outstanding: money((c.unsecuredOutstanding || 0) + a.maxCreditLimit),
+      dsr: ratio(net > 0 ? unsecCommit / net : 0)
+    },
     ccAggregate: {
       existing: money(E.assetAggregate.compute('cc', { rows: App.state.ccris, newAmount: a.maxCreditLimit }).existing),
       newCard: money(a.maxCreditLimit)
@@ -455,9 +466,15 @@ function runCase(moduleName, caseId, description, mode, build) {
         stressNDI: money(r.stressNdiV2),
         v2: {
           applied: r.enh.applied, assumedNetIncome: money(r.assumedNetIncome),
-          stressNDI: money(r.stressNdiV2), costPct: money(r.costPct)
+          stressNDI: money(r.stressNdiV2),
+          costPct: money(r.enh && r.enh.costPct != null ? r.enh.costPct : r.costPct)
         },
-        ccAggregate: money(r.ccAggregate.total)
+        ccAggregate: money(r.ccAggregate.total),
+        unsecured: {
+          existing: money(r.unsecOutstanding - r.active.maxCreditLimit),
+          newAmount: money(r.active.maxCreditLimit),
+          outstanding: money(r.unsecOutstanding), dsr: ratio(r.unsecuredDsr)
+        }
       };
     });
   }

@@ -1233,6 +1233,33 @@ App.computeHF = function () {
       });
       var unsecuredDsr = netIncome > 0 ? (App.computed.unsecuredTotal || 0) / netIncome : 0;
 
+      /* In PF + HF the personal financing is unsecured too, so the shared
+         exposure card has to carry the PF amounts, not just the CCRIS base. */
+      var pfNewUnsecured = 0;
+      var pfInstTotal = 0;
+      var unsecExisting = App.computed.unsecuredOutstanding || 0;
+      var unsecCommitBase = App.computed.unsecuredTotal || 0;
+      if (App.mode === 'pf-hf') {
+        (s.pf.apps || []).forEach(function (pfAppRow) {
+          pfNewUnsecured += num(pfAppRow.amount);
+          pfInstTotal += App.computePFApp(pfAppRow).instalment || 0;
+        });
+      }
+      if (App.mode === 'pf-hf' || App.mode === 'hf') {
+        /* joint applicants carry their own unsecured lines */
+        ['A', 'B'].forEach(function (k) {
+          var ja = s.hfJoint && s.hfJoint[k];
+          if (!ja || !ja.enabled) return;
+          (ja.ccris || []).forEach(function (row) {
+            if (E.isUnsecuredLine(row)) unsecExisting += Math.abs(num(row.outstanding));
+          });
+          unsecCommitBase += E.totalCommitments(ja.ccris || [], ja.cardType, 'HF').unsecuredTotal;
+        });
+      }
+      var unsecCommit = Math.max(0, unsecCommitBase + pfInstTotal - (App.computed.btTotal || 0));
+      unsecuredDsr = netIncome > 0 ? unsecCommit / netIncome : 0;
+      var unsecOutstandingTotal = unsecExisting + pfNewUnsecured;
+
       out.innerHTML = incomeCard +
         hfResultCardHtml(r, s, 'Result', true) +
         R.stress({
@@ -1246,10 +1273,11 @@ App.computeHF = function () {
             household: v2Household
           }
         }) +
-        R.unsecured({
-          outstanding: App.computed.unsecuredOutstanding || 0,
+        (App.mode === 'hf-cc' ? '' : R.unsecured({
+          outstanding: unsecOutstandingTotal,
+          newAmount: pfNewUnsecured,
           dsr: unsecuredDsr
-        }) +
+        })) +
         R.aggregate({
           title: 'HF Aggregated (Outstanding)',
           short: 'HF',

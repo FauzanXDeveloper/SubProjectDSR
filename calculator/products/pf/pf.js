@@ -307,10 +307,24 @@ App.computePF = function () {
       newAmount: amount
     });
 
+    /* Per-applicant unsecured exposure: use this applicant's own CCRIS rows,
+       not the main applicant's totals. */
+    var unsecOutstanding = 0;
+    (applicantRows || []).forEach(function (row) {
+      if (E.isUnsecuredLine(row)) unsecOutstanding += Math.abs(num(row.outstanding));
+    });
+    var btForApplicant = 0;
+    if (pfApp.applicant === 'MAIN') {
+      btForApplicant = App.computed.btTotal || 0;
+    } else {
+      (applicantBt || []).forEach(function (b) {
+        btForApplicant += b.type === 'BT' ? E.btRepayment(b.outstanding) : num(b.repayment);
+      });
+    }
     var unsecCommit = Math.max(0,
-      (App.computed.unsecuredTotal || 0) + instalment - (App.computed.btTotal || 0));
+      E.totalCommitments(applicantRows, cardType, 'PF').unsecuredTotal + instalment - btForApplicant);
     var unsecDSR = pers.net > 0 ? unsecCommit / pers.net : 0;
-    var unsecOutstanding = (App.computed.unsecuredOutstanding || 0) + amount;
+    unsecOutstanding += amount;
 
     return {
       app: pfApp, applicant: pfApp.applicant, name: applicantName(pfApp.applicant),
@@ -413,7 +427,7 @@ App.computePF = function () {
       }) +
       R.unsecured({
         outstanding: r.unsecOutstanding,
-        newAmount: r.pfAggregate ? r.pfAggregate.newPF : (r.amount || 0),
+        newAmount: r.pfAggregate ? r.pfAggregate.newPF : num(App.state.pf.amount),
         dsr: r.unsecDSR
       }) +
       R.aggregate({

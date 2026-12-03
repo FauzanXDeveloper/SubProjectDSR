@@ -286,6 +286,20 @@ function applicantHtml() {
   }
 
   function pfFinancingDetailHtml(r) {
+    /* In PF + CC the card limit is part of the unsecured exposure as well. */
+    var extraUnsec = 0, extraUnsecInst = 0;
+    if (App.mode === 'pf-cc') {
+      var ccForUnsec = App.computeCC();
+      if (ccForUnsec && ccForUnsec.active) {
+        extraUnsec = ccForUnsec.active.maxCreditLimit || 0;
+        extraUnsecInst = ccForUnsec.active.monthlyInstallment || 0;
+      }
+    }
+    var pfNew = r.pfAggregate ? r.pfAggregate.newPF : 0;
+    var unsecCommit = Math.max(0,
+      (App.computed.unsecuredTotal || 0) + r.instalment + extraUnsecInst - (App.computed.btTotal || 0));
+    var unsecDsr = App.computed.netIncome > 0 ? unsecCommit / App.computed.netIncome : 0;
+
     return '<div class="rep-prod">' +
       '<div class="rep-prod-h">Financing</div>' +
       dl([
@@ -306,10 +320,10 @@ function applicantHtml() {
         ['Stress Test Combined Instalment', fmt(r.stressCommit)],
         ['Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)],
         ['Stress Test DSR (%)', pct(r.stressDSR, DP)],
-        ['Existing Unsecured', fmt(r.unsecOutstanding - (r.pfAggregate ? r.pfAggregate.newPF : 0))],
-        ['New Unsecured', fmt(r.pfAggregate ? r.pfAggregate.newPF : 0)],
-        ['Unsecured Outstanding', fmt(r.unsecOutstanding)],
-        ['New DSR Unsecured (%)', pct(r.unsecDSR, DP)]
+        ['Existing Unsecured', fmt(r.unsecOutstanding - pfNew)],
+        ['New Unsecured', fmt(pfNew + extraUnsec)],
+        ['Unsecured Outstanding', fmt(r.unsecOutstanding + extraUnsec)],
+        ['New DSR Unsecured (%)', pct(unsecDsr, DP)]
       ], 2) + '</div>';
   }
 
