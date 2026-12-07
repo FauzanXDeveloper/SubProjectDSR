@@ -2,8 +2,8 @@
 
 :root {
   --primary: #0F4C81;
-  --dark: #16324F;
-  --ink: #1B2735;
+  --dark: #0F2740;
+  --ink: #0E1721;
   --accent: #9E2B25;
   --gold: #C89B3C;
   --gold-soft: #F5ECD7;
@@ -12,8 +12,8 @@
   --border: #E2E7EE;
   --card-line: #E2E7EE;
   --border-strong: #C9D3DE;
-  --text: #1B2735;
-  --muted: #64748B;
+  --text: #0E1721;
+  --muted: #3D4B5C;
   --editable: #FFFFFF;
   --editable-border: var(--border-strong);
   --readonly: #EEF4FA;
