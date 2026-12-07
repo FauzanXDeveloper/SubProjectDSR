@@ -816,9 +816,13 @@ App.renderHF = function () {
       finGrid +
       '<div id="hf-out"></div>';
 
-    var tabs = ['dsr', 'homeone', 'structured', 'fixed', 'puc'];
-    var tabLabels = ['DSR Decision', 'Home One Account (Pricing)', 'Property Fin (Structured)', 'Property Fin (Fixed)', 'Property Fin (PUC)'];
+    /* Property Fin (Fixed) is retired: the tab is not shown and the state
+       falls back to DSR. The calculation stays in hfPricing so it can be
+       brought back later. */
+    var tabs = ['dsr', 'homeone', 'structured', 'puc'];
+    var tabLabels = ['DSR Decision', 'Home One Account (Pricing)', 'Property Fin (Structured)', 'Property Fin (PUC)'];
     App.hfTab = App.hfTab || 'dsr';
+    if (App.hfTab === 'fixed') App.hfTab = 'dsr';
 
     var body = '<div class="tabs" id="hf-tabs">' + tabs.map(function (t, i) {
       return '<button data-tab="' + t + '" class="' + (App.hfTab === t ? 'active' : '') + '">' + tabLabels[i] + '</button>';

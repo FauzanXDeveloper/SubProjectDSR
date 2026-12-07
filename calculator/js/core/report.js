@@ -58,7 +58,7 @@ function headerHtml(mode) {
       '<img class="rep-logo" src="public/alrajhi_logo.png" alt="Al Rajhi Bank Malaysia">' +
       '<div class="rep-head-txt">' +
       '<div class="rep-title">Financing &amp; DSR Evaluation Report</div>' +
-      '<div class="rep-sub">' + esc(App.reportLabel(mode)) + '</div>' +
+      '<div class="rep-sub">' + esc(App.reportLabel(mode) + printPricingLabel) + '</div>' +
       '</div>' +
       '<div class="rep-head-meta">' +
       '<div><span>Applicant</span>' + esc(s.customer.name || '-') + '</div>' +
@@ -382,6 +382,104 @@ function applicantHtml() {
   }
 
 
+
+  /* ---------------- Home Financing pricing tabs ---------------- */
+  var printPricingLabel = '';
+
+  function pricingLabel(tab) {
+    if (tab === 'homeone') return 'Home One Account (Pricing)';
+    if (tab === 'puc') return 'Property Financing (PUC)';
+    return 'Property Financing (Structured)';
+  }
+
+  function hfPricingHtml(tab) {
+    var hp = App.state.hfPricing;
+    function rate(v) { return num(v) / 100; }
+    var label = pricingLabel(tab);
+
+    if (tab === 'homeone') {
+      var ho = hp.homeOne;
+      var rh = E.hfHomeOne({
+        propertyValue: ho.propertyValue, sbr: rate(ho.sbrPct), ceiling: rate(ho.ceilingPct),
+        t1: { financing: ho.t1.financing, renovation: ho.t1.renovation, mrtt: ho.t1.mrtt,
+              valuation: ho.t1.valuation, legal: ho.t1.legal,
+              tenureYears: ho.t1.tenureYears, spread: rate(ho.t1.spreadPct) },
+        t2: { financing: ho.t2.financing, renovation: ho.t2.renovation, mrtt: ho.t2.mrtt,
+              valuation: ho.t2.valuation, legal: ho.t2.legal,
+              tenureYears: ho.t2.tenureYears, spread: rate(ho.t2.spreadPct) }
+      });
+      var t1 = rh.t1, t2 = rh.t2, tt = rh.totals;
+      var lines = [
+        ['Original Financing Amount', fmt(t1.financing), fmt(t2.financing), fmt(tt.financing)],
+        ['Renovation + Education', fmt(t1.renovation), fmt(t2.renovation), fmt(tt.renovation)],
+        ['MRTT Contribution', fmt(t1.mrtt), fmt(t2.mrtt), fmt(tt.mrtt)],
+        ['Valuation Cost', fmt(t1.valuation), fmt(t2.valuation), fmt(tt.valuation)],
+        ['Legal & Stamping Cost', fmt(t1.legal), fmt(t2.legal), fmt(tt.legal)],
+        ['FEC (Entry Costs)', fmt(t1.fec), fmt(t2.fec), fmt(tt.fec)],
+        ['Financing Tenure (Years)', num(t1.tenure) || '-', num(t2.tenure) || '-', ''],
+        ['Total Financing Amount', fmt(t1.totalFinancing), fmt(t2.totalFinancing), fmt(tt.totalFinancing)],
+        ['Original HF MOF', pct(t1.origMOF, 2), pct(t2.origMOF, 2), pct(tt.origMOF, 2)],
+        ['Total MOF', pct(t1.totalMOF, 2), pct(t2.totalMOF, 2), pct(tt.totalMOF, 2)],
+        ['Ceiling Rate', pct(rh.ceiling, 2), pct(rh.ceiling, 2), pct(rh.ceiling, 2)],
+        ['Selling Price (Ceiling)', fmt(t1.sellingPriceCeiling), fmt(t2.sellingPriceCeiling), fmt(tt.sellingPriceCeiling)],
+        ['Instalment @ Ceiling', fmt(t1.instalmentCeiling), fmt(t2.instalmentCeiling), fmt(tt.instalmentCeiling)],
+        ['SBR', pct(rh.sbr, 2), pct(rh.sbr, 2), ''],
+        ['Spread on SBR', pct(t1.spread, 2), pct(t2.spread, 2), ''],
+        ['Effective Rate', pct(t1.effectiveRate, 2), pct(t2.effectiveRate, 2), ''],
+        ['Instalment @ Effective', fmt(t1.instalmentEffective), fmt(t2.instalmentEffective), fmt(tt.instalmentEffective)]
+      ];
+      return section(label,
+        '<div class="rep-dec-note">Property value ' + fmt(rh.property) + '</div>' +
+        tableRows(['Facility', 'Term Financing 1', 'Term Financing 2', 'Total'], lines.map(function (r) {
+          return { cells: r };
+        })) +
+        '<div class="rep-tbl-wrap">' + dl([
+          ['Blended Effective Rate', pct(rh.blendedRate, 3)],
+          ['Total Monthly Instalment (Effective)', fmt(tt.instalmentEffective)]
+        ], 2) + '</div>');
+    }
+
+    var o = tab === 'puc' ? hp.puc : hp.structured;
+    var r = tab === 'puc'
+      ? E.hfPUC({
+          propertyValue: o.propertyValue, financing: o.financing, mrtt: o.mrtt,
+          valuation: o.valuation, legal: o.legal, tenureYears: o.tenureYears,
+          graceYears: o.graceYears, ceilingRate: rate(o.ceilingPct),
+          baseRate: rate(o.basePct), spread: rate(o.spreadPct)
+        })
+      : E.hfStructured({
+          propertyValue: o.propertyValue, financing: o.financing, mrtt: o.mrtt,
+          valuation: o.valuation, legal: o.legal, tenureYears: o.tenureYears,
+          ceilingRate: rate(o.ceilingPct), baseRate: rate(o.basePct),
+          spread: rate(o.spreadPct)
+        });
+
+    var pairs = tab === 'puc'
+      ? [
+          ['FEC (Entry Cost)', fmt(r.fec)],
+          ['Total Financing', fmt(r.totalFinancing)],
+          ['Total MOF', pct(r.totalMOF, 2)],
+          ['Effective Rate', pct(r.effectiveRate, 2)],
+          ['Selling Price incl. Grace @ Ceiling', fmt(r.sellingPriceWithGrace)],
+          ['Grace Monthly Profit @ Ceiling', fmt(r.graceMonthlyCeiling)],
+          ['Grace Monthly Profit @ Effective', fmt(r.graceMonthlyEffective)],
+          ['Instalment @ Ceiling (after grace)', fmt(r.instalmentCeiling)],
+          ['Instalment @ Effective (after grace)', fmt(r.instalmentEffective)]
+        ]
+      : [
+          ['FEC (Entry Cost)', fmt(r.fec)],
+          ['Total Financing', fmt(r.totalFinancing)],
+          ['Original HF MOF', pct(r.origMOF, 2)],
+          ['Total MOF', pct(r.totalMOF, 2)],
+          ['Effective Rate', pct(r.effectiveRate, 2)],
+          ['Selling Price @ Ceiling', fmt(r.sellingPrice)],
+          ['Instalment @ Ceiling', fmt(r.instalmentCeiling)],
+          ['Instalment @ Effective', fmt(r.instalmentEffective)]
+        ];
+
+    return section(label, dl(pairs, 2));
+  }
+
   /* ---------------- stress test ---------------- */
   function stressHtml(mode) {
     var c = App.computed;
@@ -472,13 +570,20 @@ App.buildPrintReport = function () {
       host.innerHTML = shellHtml(mode, section('Status', body));
       return;
     }
+    /* A Home Financing pricing tab prints as a quotation: inputs and that
+       pricing only, with no DSR summary. */
+    var activeTab = App.hfTab || 'dsr';
+    var pricingTab = String(mode || '').indexOf('hf') !== -1 &&
+      activeTab !== 'dsr' && activeTab !== 'fixed' ? activeTab : '';
+    printPricingLabel = pricingTab ? ' - ' + pricingLabel(pricingTab) : '';
+
     host.innerHTML = shellHtml(mode,
       applicantHtml() +
       commitmentsHtml() +
       incomeHtml() +
-      productsHtml(mode) +
-      stressHtml(mode) +
-      decisionHtml(mode));
+      (pricingTab
+        ? hfPricingHtml(pricingTab)
+        : productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)));
   };
 
   App.printReport = function () {

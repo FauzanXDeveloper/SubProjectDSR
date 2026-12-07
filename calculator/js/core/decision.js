@@ -364,6 +364,16 @@ function buildPerApplicantBanner(decision) {
       return;
     }
 
+    /* The summary belongs to the DSR Decision tab only. While a pricing tab is
+       open the banner is hidden. */
+    var activeTab = CalculatorApp.hfTab || 'dsr';
+    var onPricingTab = String(mode || '').indexOf('hf') !== -1 &&
+      activeTab !== 'dsr' && activeTab !== 'fixed';
+    if (onPricingTab) {
+      panel.innerHTML = '';
+      return;
+    }
+
     var decision = CalculatorApp.combinedDecisionData(mode);
     if (!decision) {
       panel.innerHTML = '';
