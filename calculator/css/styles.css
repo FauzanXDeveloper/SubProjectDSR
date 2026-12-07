@@ -803,13 +803,17 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     letter-spacing: .06em; color: #000000;
   }
 
-  /* pricing quotation: centred column with the applicant and the pricing only */
+  /* pricing quotation: applicant and pricing, full page width */
   .rep-quote {
-    width: 158mm;
-    margin: 4mm auto 0;
-    padding: 0 2mm;
+    width: 100%;
+    margin: 6mm 0 0;
+    padding: 0;
   }
-  .rep-quote .rep-sec { margin-bottom: 20px; }
+  .rep-quote .rep-sec { margin-bottom: 24px; }
+  .rep-quote .rep-h2 { font-size: 10px; }
+  .rep-quote .rep-dl-item { padding: 4px 0; }
+  .rep-quote .rep-dl-item dt { font-size: 10.5px; }
+  .rep-quote .rep-dl-item dd { font-size: 10.5px; }
 
   /* sections: flat, no boxes */
   .rep-sec { margin: 0 0 18px; break-inside: avoid; }
