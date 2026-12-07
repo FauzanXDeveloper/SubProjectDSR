@@ -803,6 +803,14 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     letter-spacing: .06em; color: #000000;
   }
 
+  /* pricing quotation: centred column with the applicant and the pricing only */
+  .rep-quote {
+    width: 158mm;
+    margin: 4mm auto 0;
+    padding: 0 2mm;
+  }
+  .rep-quote .rep-sec { margin-bottom: 20px; }
+
   /* sections: flat, no boxes */
   .rep-sec { margin: 0 0 18px; break-inside: avoid; }
   .rep-h2 {

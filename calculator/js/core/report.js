@@ -578,12 +578,10 @@ App.buildPrintReport = function () {
     printPricingLabel = pricingTab ? ' - ' + pricingLabel(pricingTab) : '';
 
     host.innerHTML = shellHtml(mode,
-      applicantHtml() +
-      commitmentsHtml() +
-      incomeHtml() +
-      (pricingTab
-        ? hfPricingHtml(pricingTab)
-        : productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)));
+      pricingTab
+        ? ('<div class="rep-quote">' + applicantHtml() + hfPricingHtml(pricingTab) + '</div>')
+        : (applicantHtml() + commitmentsHtml() + incomeHtml() +
+           productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)));
   };
 
   App.printReport = function () {
