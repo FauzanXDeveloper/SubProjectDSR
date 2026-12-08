@@ -48,7 +48,11 @@
       var hoa = opts.hoa || {};
       propertyValue = num(hoa.propertyValue);
       term1 = hfTerm(hoa.t1 || {});
-      term2 = hfTerm(hoa.t2 || {});
+      var t2src = hoa.t2 || {}, t1src = hoa.t1 || {};
+      term2 = hfTerm({
+        financing: t2src.financing, tenureYears: t2src.tenureYears,
+        sbrPct: t1src.sbrPct, spreadPct: t2src.spreadPct
+      });
       fec = term1.fec + term2.fec;
       totalFin = term1.totalFinancing + term2.totalFinancing;
       instalment = term1.instalment + term2.instalment;

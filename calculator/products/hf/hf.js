@@ -779,14 +779,21 @@ App.renderHF = function () {
     var finGrid;
     if (h.product === 'HOME ONE ACCOUNT') {
       var ho = h.hoa;
-      var termGrid = function (t, p) {
+      /* Term 2 carries financing, tenure and spread only. */
+      if (ho.t2) {
+        ho.t2.renovation = '0'; ho.t2.mrtt = '0';
+        ho.t2.valuation = '0'; ho.t2.legal = '0';
+        ho.t2.sbrPct = ho.t1.sbrPct;
+      }
+      var termGrid = function (t, p, coreOnly) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
-          field('Renovation + Education', p + '-ren', t.renovation) +
-          field('MRTT Contribution', p + '-mrtt', t.mrtt) +
-          field('Valuation Cost', p + '-val', t.valuation) +
-          field('Legal &amp; Stamping Cost', p + '-legal', t.legal) +
+          (coreOnly ? '' :
+            field('Renovation + Education', p + '-ren', t.renovation) +
+            field('MRTT Contribution', p + '-mrtt', t.mrtt) +
+            field('Valuation Cost', p + '-val', t.valuation) +
+            field('Legal &amp; Stamping Cost', p + '-legal', t.legal)) +
           hfTenureField('Financing Tenure (Years)', p + '-tenure', t.tenureYears) +
-          field('SBR (%)', p + '-sbr', t.sbrPct, { step: '0.01' }) +
+          (coreOnly ? '' : field('SBR (%)', p + '-sbr', t.sbrPct, { step: '0.01' })) +
           field('Spread on SBR (%)', p + '-spread', t.spreadPct, { step: '0.01' });
       };
       finGrid =
@@ -795,7 +802,7 @@ App.renderHF = function () {
         field('Monthly CTF Installment', 'hf-ctf', h.ctf) +
         '</div>' +
         '<div class="subhead">Term Financing 1</div><div class="grid c4">' + termGrid(ho.t1, 'hoa1') + '</div>' +
-        '<div class="subhead">Term Financing 2</div><div class="grid c4">' + termGrid(ho.t2, 'hoa2') + '</div>';
+        '<div class="subhead">Term Financing 2</div><div class="grid c4">' + termGrid(ho.t2, 'hoa2', true) + '</div>';
     } else {
       finGrid =
         '<div class="grid c3">' +
@@ -1363,12 +1370,18 @@ App.computeHF = function () {
       bindNum('hpf-rate', f, 'ratePct');
     } else if (tab === 'homeone') {
       var ho = hp.homeOne;
-      function hoTermInputs(t, p) {
+      /* Term 2 carries financing, tenure and spread only. */
+      if (ho.t2) {
+        ho.t2.renovation = '0'; ho.t2.mrtt = '0';
+        ho.t2.valuation = '0'; ho.t2.legal = '0';
+      }
+      function hoTermInputs(t, p, coreOnly) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
-          field('Renovation + Education', p + '-ren', t.renovation) +
-          field('MRTT Contribution', p + '-mrtt', t.mrtt) +
-          field('Valuation Cost', p + '-val', t.valuation) +
-          field('Legal &amp; Stamping', p + '-legal', t.legal) +
+          (coreOnly ? '' :
+            field('Renovation + Education', p + '-ren', t.renovation) +
+            field('MRTT Contribution', p + '-mrtt', t.mrtt) +
+            field('Valuation Cost', p + '-val', t.valuation) +
+            field('Legal &amp; Stamping', p + '-legal', t.legal)) +
           hfTenureField('Financing Tenure (Years)', p + '-tenure', t.tenureYears) +
           field('Spread on SBR (%)', p + '-spread', t.spreadPct, { step: '0.01' });
       }
@@ -1378,7 +1391,7 @@ App.computeHF = function () {
         field('Ceiling Rate (%)', 'hph-ceil', ho.ceilingPct, { step: '0.01' }) +
         '</div>' +
         '<div class="subhead">Term Financing 1</div><div class="grid c4">' + hoTermInputs(ho.t1, 'hph1') + '</div>' +
-        '<div class="subhead">Term Financing 2</div><div class="grid c4">' + hoTermInputs(ho.t2, 'hph2') + '</div>' +
+        '<div class="subhead">Term Financing 2</div><div class="grid c4">' + hoTermInputs(ho.t2, 'hph2', true) + '</div>' +
         '<div id="hfp-out"></div>';
       container.innerHTML = html;
       bindNum('hph-prop', ho, 'propertyValue');

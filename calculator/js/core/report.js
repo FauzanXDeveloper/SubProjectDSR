@@ -428,6 +428,7 @@ function applicantHtml() {
       });
       var t1 = rh.t1, t2 = rh.t2, tt = rh.totals;
 
+      function money(v) { return num(v) ? 'RM ' + fmt(v) : '-'; }
       function row4(letter, label, a, b, c) {
         rows.push('<tr><td class="l">' + letter + '</td><td class="lbl">' + label + '</td>' +
           '<td class="val">' + a + '</td><td class="val">' + b + '</td><td class="val">' + c + '</td></tr>');
@@ -438,29 +439,29 @@ function applicantHtml() {
       }
 
       rowSpan('a', 'Customer Name', esc(name));
-      rowSpan('b', 'Property Value', 'RM ' + fmt(rh.property));
+      rowSpan('b', 'Property Value', money(rh.property));
       rows.push('<tr class="rep-sheet-group"><td></td><td>Facility</td>' +
         '<td class="val">Term Financing 1</td><td class="val">Term Financing 2</td>' +
         '<td class="val">Total</td></tr>');
-      row4('c', 'Original Financing Amount', 'RM ' + fmt(t1.financing), 'RM ' + fmt(t2.financing), 'RM ' + fmt(tt.financing));
-      row4('c1', 'Renovation + Education', 'RM ' + fmt(t1.renovation), 'RM ' + fmt(t2.renovation), 'RM ' + fmt(tt.renovation));
-      row4('d', 'MRTT Contribution', 'RM ' + fmt(t1.mrtt), 'RM ' + fmt(t2.mrtt), 'RM ' + fmt(tt.mrtt));
-      row4('e', 'Valuation Cost', 'RM ' + fmt(t1.valuation), 'RM ' + fmt(t2.valuation), 'RM ' + fmt(tt.valuation));
-      row4('f', 'Legal &amp; Stamping Cost', 'RM ' + fmt(t1.legal), 'RM ' + fmt(t2.legal), 'RM ' + fmt(tt.legal));
-      row4('g', 'FEC (Entry Costs) [ e + f ]', 'RM ' + fmt(t1.fec), 'RM ' + fmt(t2.fec), 'RM ' + fmt(tt.fec));
+      row4('c', 'Original Financing Amount', money(t1.financing), money(t2.financing), money(tt.financing));
+      row4('c1', 'Renovation + Education', money(t1.renovation), money(t2.renovation), money(tt.renovation));
+      row4('d', 'MRTT Contribution', money(t1.mrtt), money(t2.mrtt), money(tt.mrtt));
+      row4('e', 'Valuation Cost', money(t1.valuation), money(t2.valuation), money(tt.valuation));
+      row4('f', 'Legal &amp; Stamping Cost', money(t1.legal), money(t2.legal), money(tt.legal));
+      row4('g', 'FEC (Entry Costs) [ e + f ]', money(t1.fec), money(t2.fec), money(tt.fec));
       row4('h', 'Financing Tenure (years)', num(t1.tenure) || '-', num(t2.tenure) || '-', '');
-      row4('i', 'Total Financing Amount [ c + c1 + d + g ]', 'RM ' + fmt(t1.totalFinancing), 'RM ' + fmt(t2.totalFinancing), 'RM ' + fmt(tt.totalFinancing));
+      row4('i', 'Total Financing Amount [ c + c1 + d + g ]', money(t1.totalFinancing), money(t2.totalFinancing), money(tt.totalFinancing));
       row4('j', 'Original HF MOF [ (c + c1) / b ]', pct(t1.origMOF, 2), pct(t2.origMOF, 2), pct(tt.origMOF, 2));
       row4('k', 'FEC MOF [ g / b ]', pct(t1.fecMOF, 2), pct(t2.fecMOF, 2), pct(tt.fecMOF, 2));
       row4('l', 'MRTT MOF (Inclusive FEC) [ (d + g) / b ]', pct(t1.mrttMOF, 2), pct(t2.mrttMOF, 2), pct(tt.mrttMOF, 2));
       row4('m', 'Total Margin of Financing (MOF) [ i / b ]', pct(t1.totalMOF, 2), pct(t2.totalMOF, 2), pct(tt.totalMOF, 2));
       row4('n', 'Ceiling Rate', pct(rh.ceiling, 2), pct(rh.ceiling, 2), pct(rh.ceiling, 2));
-      row4('o', 'Selling Price (Based on Ceiling Rate)', 'RM ' + fmt(t1.sellingPriceCeiling), 'RM ' + fmt(t2.sellingPriceCeiling), 'RM ' + fmt(tt.sellingPriceCeiling));
-      row4('p', 'Instalment Based on Ceiling Rate', 'RM ' + fmt(t1.instalmentCeiling), 'RM ' + fmt(t2.instalmentCeiling), 'RM ' + fmt(tt.instalmentCeiling));
+      row4('o', 'Selling Price (Based on Ceiling Rate)', money(t1.sellingPriceCeiling), money(t2.sellingPriceCeiling), money(tt.sellingPriceCeiling));
+      row4('p', 'Instalment Based on Ceiling Rate', money(t1.instalmentCeiling), money(t2.instalmentCeiling), money(tt.instalmentCeiling));
       row4('q', 'Standardised Base Rate (SBR)', pct(rh.sbr, 2), pct(rh.sbr, 2), '');
       row4('r', 'Spread on SBR ( + or - )', signed(t1.spread), signed(t2.spread), '');
       row4('s', 'Effective Rate', pct(t1.effectiveRate, 2), pct(t2.effectiveRate, 2), '');
-      row4('t', 'Instalment Based on Effective Rate', 'RM ' + fmt(t1.instalmentEffective), 'RM ' + fmt(t2.instalmentEffective), 'RM ' + fmt(tt.instalmentEffective));
+      row4('t', 'Instalment Based on Effective Rate', money(t1.instalmentEffective), money(t2.instalmentEffective), money(tt.instalmentEffective));
 
       var ratio = rh.property > 0 ? ((tt.mrtt || 0) + (tt.fec || 0)) / rh.property : 0;
       note = 'MRTT + FEC cost is ' + pct(ratio, 2) + ' of the property value.';

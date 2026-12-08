@@ -114,7 +114,12 @@
   function hfHomeOne(i) {
     var property = num(i.propertyValue), sbr = num(i.sbr), ceiling = num(i.ceiling);
     var t1 = hfHomeOneTerm(i.t1 || {}, property, sbr, ceiling);
-    var t2 = hfHomeOneTerm(i.t2 || {}, property, sbr, ceiling);
+    /* Term 2 carries financing, tenure and spread only. */
+    var t2src = i.t2 || {};
+    var t2 = hfHomeOneTerm({
+      financing: t2src.financing, tenureYears: t2src.tenureYears,
+      spread: t2src.spread
+    }, property, sbr, ceiling);
     var totalFin = t1.totalFinancing + t2.totalFinancing;
     var totalFec = t1.fec + t2.fec;
     var totalMrtt = t1.mrtt + t2.mrtt;
