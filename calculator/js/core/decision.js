@@ -364,6 +364,12 @@ function buildPerApplicantBanner(decision) {
       return;
     }
 
+    /* BBA quotation pages carry no summary. */
+    if (String(mode || '').indexOf('bba-') === 0) {
+      panel.innerHTML = '';
+      return;
+    }
+
     /* The summary belongs to the DSR Decision tab only. While a pricing tab is
        open the banner is hidden. */
     var activeTab = CalculatorApp.hfTab || 'dsr';

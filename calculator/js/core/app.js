@@ -16,7 +16,9 @@
   CalculatorApp.mode = '';
 
   CalculatorApp.modeHas = function (mode, productId) {
-    var modeParts = String(mode || '').split('-');
+    var modeText = String(mode || '');
+    if (modeText === productId) return true;
+    var modeParts = modeText.split('-');
     return modeParts.indexOf(productId) !== -1;
   };
 
@@ -46,15 +48,20 @@
       modeList.push({
         key: product.id,
         label: product.label,
-        report: product.label,
-        nav: product.label,
+        report: product.report || product.label,
+        nav: product.nav || product.label,
         icon: product.icon,
-        combo: false
+        combo: false,
+        group: product.group || 'Standalone'
       });
     });
 
-    CalculatorApp.products.forEach(function (firstProduct, firstIndex) {
-      CalculatorApp.products.slice(firstIndex + 1).forEach(function (secondProduct) {
+    var comboProducts = CalculatorApp.products.filter(function (product) {
+      return !product.noCombo;
+    });
+
+    comboProducts.forEach(function (firstProduct, firstIndex) {
+      comboProducts.slice(firstIndex + 1).forEach(function (secondProduct) {
         modeList.push({
           key: firstProduct.id + '-' + secondProduct.id,
           label: 'Combo: ' + firstProduct.name + ' + ' + secondProduct.name,
@@ -106,7 +113,9 @@
     var intakeIsReady = CalculatorApp.computed.intakeReady;
 
     CalculatorApp.products.forEach(function (product) {
-      var shouldShow = intakeIsReady && CalculatorApp.modeHas(CalculatorApp.mode, product.id);
+      var needsIntake = product.group !== 'BBA';
+      var shouldShow = (intakeIsReady || !needsIntake) &&
+        CalculatorApp.modeHas(CalculatorApp.mode, product.id);
       document.getElementById(product.panel).style.display = shouldShow ? '' : 'none';
     });
 
@@ -130,13 +139,14 @@
       }
     });
 
-    if (CalculatorApp.computed.intakeReady) {
-      CalculatorApp.products.forEach(function (product) {
-        if (CalculatorApp.modeHas(CalculatorApp.mode, product.id)) {
-          CalculatorApp[product.refresh]();
-        }
-      });
+    CalculatorApp.products.forEach(function (product) {
+      if (!CalculatorApp.modeHas(CalculatorApp.mode, product.id)) return;
+      if (CalculatorApp.computed.intakeReady || product.group === 'BBA') {
+        CalculatorApp[product.refresh]();
+      }
+    });
 
+    if (CalculatorApp.computed.intakeReady) {
       CalculatorApp.refreshCombined(CalculatorApp.mode);
     } else {
       document.getElementById('combined-panel').innerHTML = '';
@@ -175,10 +185,17 @@ function buildNavigation() {
     var standaloneModes = CalculatorApp.modes.filter(function (mode) { return !mode.combo; });
     var combos = CalculatorApp.modes.filter(function (mode) { return mode.combo; });
 
-    var navHtml = '<div class="group-label">Standalone</div>' +
-      standaloneModes.map(function (mode) {
-        return makeButton(mode, mode.label);
-      }).join('');
+    var groupOrder = [];
+    standaloneModes.forEach(function (mode) {
+      var g = mode.group || 'Standalone';
+      if (groupOrder.indexOf(g) === -1) groupOrder.push(g);
+    });
+
+    var navHtml = groupOrder.map(function (g) {
+      return '<div class="group-label">' + g + '</div>' +
+        standaloneModes.filter(function (mode) { return (mode.group || 'Standalone') === g; })
+          .map(function (mode) { return makeButton(mode, mode.nav || mode.label); }).join('');
+    }).join('');
 
     if (combos.length) {
       navHtml += '<div class="group-label">Combo</div>' +

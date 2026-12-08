@@ -572,10 +572,9 @@ App.buildPrintReport = function () {
     }
     /* A Home Financing pricing tab prints as a quotation: inputs and that
        pricing only, with no DSR summary. */
-    var activeTab = App.hfTab || 'dsr';
-    var pricingTab = String(mode || '').indexOf('hf') !== -1 &&
-      activeTab !== 'dsr' && activeTab !== 'fixed' ? activeTab : '';
-    printPricingLabel = pricingTab ? ' - ' + pricingLabel(pricingTab) : '';
+    var modeText = String(mode || '');
+    var pricingTab = modeText.indexOf('bba-') === 0 ? modeText.slice(4) : '';
+    printPricingLabel = '';
 
     host.innerHTML = shellHtml(mode,
       pricingTab

@@ -819,43 +819,24 @@ App.renderHF = function () {
     /* Property Fin (Fixed) is retired: the tab is not shown and the state
        falls back to DSR. The calculation stays in hfPricing so it can be
        brought back later. */
-    var tabs = ['dsr', 'homeone', 'structured', 'puc'];
-    var tabLabels = ['DSR Decision', 'Home One Account (Pricing)', 'Property Fin (Structured)', 'Property Fin (PUC)'];
-    App.hfTab = App.hfTab || 'dsr';
-    if (App.hfTab === 'fixed') App.hfTab = 'dsr';
-
-    var body = '<div class="tabs" id="hf-tabs">' + tabs.map(function (t, i) {
-      return '<button data-tab="' + t + '" class="' + (App.hfTab === t ? 'active' : '') + '">' + tabLabels[i] + '</button>';
-    }).join('') + '</div><div id="hf-tab-body"></div>';
-
-    el('panel-hf').innerHTML = cardShell('card-hf', 'Home Financing', body);
-    el('hf-tabs').addEventListener('click', function (ev) {
-      var b = ev.target.closest('button'); if (!b) return;
-      App.hfTab = b.dataset.tab;
-      App.renderHF(); App.refreshOutputs();
-    });
-
-    var tb = el('hf-tab-body');
-    if (App.hfTab === 'dsr') {
-      tb.innerHTML = dsrBody;
-      if (h.product === 'HOME ONE ACCOUNT') {
-        bindNum('hoa-prop', h.hoa, 'propertyValue'); bindNum('hf-ctf', h, 'ctf');
-        [['hoa1', h.hoa.t1], ['hoa2', h.hoa.t2]].forEach(function (p) {
-          bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-ren', p[1], 'renovation');
-          bindNum(p[0] + '-mrtt', p[1], 'mrtt');
-          bindNum(p[0] + '-val', p[1], 'valuation'); bindNum(p[0] + '-legal', p[1], 'legal');
-          bindTenureSelect(p[0] + '-tenure', p[1], 'tenureYears'); bindNum(p[0] + '-sbr', p[1], 'sbrPct');
-          bindNum(p[0] + '-spread', p[1], 'spreadPct');
-        });
-      } else {
-        bindNum('hf-prop', h, 'propertyValue'); bindNum('hf-fin', h, 'financing');
-        bindNum('hf-mrtt', h, 'mrtt'); bindNum('hf-val', h, 'valuation');
-        bindNum('hf-legal', h, 'legal'); bindTenureSelect('hf-tenure', h, 'tenureYears');
-        bindNum('hf-sbr', h, 'sbrPct'); bindNum('hf-spread', h, 'spreadPct');
-        bindNum('hf-ctf', h, 'ctf');
-      }
+    /* DSR Decision is the only view on the Home Financing page. The three
+       BBA quotation forms live in the sidebar under the BBA group. */
+    el('panel-hf').innerHTML = cardShell('card-hf', 'Home Financing', dsrBody);
+    if (h.product === 'HOME ONE ACCOUNT') {
+      bindNum('hoa-prop', h.hoa, 'propertyValue'); bindNum('hf-ctf', h, 'ctf');
+      [['hoa1', h.hoa.t1], ['hoa2', h.hoa.t2]].forEach(function (p) {
+        bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-ren', p[1], 'renovation');
+        bindNum(p[0] + '-mrtt', p[1], 'mrtt');
+        bindNum(p[0] + '-val', p[1], 'valuation'); bindNum(p[0] + '-legal', p[1], 'legal');
+        bindTenureSelect(p[0] + '-tenure', p[1], 'tenureYears'); bindNum(p[0] + '-sbr', p[1], 'sbrPct');
+        bindNum(p[0] + '-spread', p[1], 'spreadPct');
+      });
     } else {
-      renderHFPricingTab(tb, App.hfTab);
+      bindNum('hf-prop', h, 'propertyValue'); bindNum('hf-fin', h, 'financing');
+      bindNum('hf-mrtt', h, 'mrtt'); bindNum('hf-val', h, 'valuation');
+      bindNum('hf-legal', h, 'legal'); bindTenureSelect('hf-tenure', h, 'tenureYears');
+      bindNum('hf-sbr', h, 'sbrPct'); bindNum('hf-spread', h, 'spreadPct');
+      bindNum('hf-ctf', h, 'ctf');
     }
   };
 
@@ -1176,14 +1157,12 @@ App.computeHF = function () {
     var jointEnabled = !!(s.hfJoint.A.enabled || s.hfJoint.B.enabled);
     if (App.mode === 'hf-cc' && !jointEnabled) {
       if (out) out.innerHTML = '';
-      refreshHFPricing();
       return;
     }
 
     /* In PF + HF with a single applicant both results render in one combined block here. */
     if (App.mode === 'pf-hf' && !jointEnabled) {
       if (out) out.innerHTML = pfHfCombinedHtml(r, s);
-      refreshHFPricing();
       return;
     }
 
@@ -1297,7 +1276,6 @@ App.computeHF = function () {
         '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
         finBlock + '</div>';
     }
-    refreshHFPricing();
   };
 
   /* ---------------- HF + CC combined view helpers ---------------- */
@@ -1414,10 +1392,11 @@ App.computeHF = function () {
     }
   }
 
-  function refreshHFPricing() {
+  function refreshHFPricing(tab) {
     var out = el('hfp-out');
     if (!out) return;
-    var hp = App.state.hfPricing, tab = App.hfTab, html = '';
+    var hp = App.state.hfPricing, html = '';
+    tab = tab || App.bbaTab || 'structured';
 
     function pct(v) { return num(v) / 100; }
 
@@ -1534,5 +1513,53 @@ App.computeHF = function () {
     preRefresh: 'refreshHFJointBlocks'
   });
   App.mod = App.mod || {};
+
+  /* ---------------- BBA quotation pages ---------------- */
+  var BBA_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+    '<path d="M6 2h9l4 4v16H6z"/><path d="M14 2v5h5"/><path d="M9 12h7"/><path d="M9 16h7"/></svg>';
+
+  function renderBbaPage(tab, mode, panelId, title) {
+    var host = el(panelId);
+    if (!host) return;
+    if (App.mode !== mode) { host.innerHTML = ''; return; }
+    host.innerHTML = cardShell('card-' + mode, title, '<div id="bba-host"></div>');
+    App.bbaTab = tab;
+    renderHFPricingTab(el('bba-host'), tab);
+  }
+
+  App.renderBBAHomeOne = function () {
+    renderBbaPage('homeone', 'bba-homeone', 'panel-bba-homeone', 'Home One Account (Pricing)');
+  };
+  App.refreshBBAHomeOne = function () { refreshHFPricing('homeone'); };
+
+  App.renderBBAStructured = function () {
+    renderBbaPage('structured', 'bba-structured', 'panel-bba-structured', 'Property Financing (Structured)');
+  };
+  App.refreshBBAStructured = function () { refreshHFPricing('structured'); };
+
+  App.renderBBAPuc = function () {
+    renderBbaPage('puc', 'bba-puc', 'panel-bba-puc', 'Property Financing (PUC)');
+  };
+  App.refreshBBAPuc = function () { refreshHFPricing('puc'); };
+
+  App.registerProduct({
+    id: 'bba-homeone', label: 'BBA - Home One Account (Pricing)', name: 'BBA Home One Account',
+    short: 'Home One Account (Pricing)', nav: 'Home One Account (Pricing)', group: 'BBA', noCombo: true,
+    panel: 'panel-bba-homeone', icon: BBA_ICON,
+    render: 'renderBBAHomeOne', refresh: 'refreshBBAHomeOne'
+  });
+  App.registerProduct({
+    id: 'bba-structured', label: 'BBA - Property Financing (Structured)', name: 'BBA Property Financing (Structured)',
+    short: 'Property Fin (Structured)', nav: 'Property Fin (Structured)', group: 'BBA', noCombo: true,
+    panel: 'panel-bba-structured', icon: BBA_ICON,
+    render: 'renderBBAStructured', refresh: 'refreshBBAStructured'
+  });
+  App.registerProduct({
+    id: 'bba-puc', label: 'BBA - Property Financing (PUC)', name: 'BBA Property Financing (PUC)',
+    short: 'Property Fin (PUC)', nav: 'Property Fin (PUC)', group: 'BBA', noCombo: true,
+    panel: 'panel-bba-puc', icon: BBA_ICON,
+    render: 'renderBBAPuc', refresh: 'refreshBBAPuc'
+  });
+
   App.mod.hf = { hfJointCCRISRows: hfJointCCRISRows, hfJointEPFForm: hfJointEPFForm, jointRecognisedHtml: jointRecognisedHtml, rerenderHFJoint: rerenderHFJoint, rerenderHFJointCCRIS: rerenderHFJointCCRIS, hoaFinTable: hoaFinTable, renderHFPricingTab: renderHFPricingTab, refreshHFPricing: refreshHFPricing };
 })();
