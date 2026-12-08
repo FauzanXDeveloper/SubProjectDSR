@@ -140,6 +140,7 @@ App.renderCustomer = function () {
     var c = App.state.customer;
 
     var mode = String(App.mode || '');
+    var isBba = mode.indexOf('bba-') === 0;
     var isHF = mode.indexOf('hf') !== -1;
 
     var isCC = mode.indexOf('cc') !== -1 && mode !== 'hf-cc';
@@ -164,7 +165,19 @@ App.renderCustomer = function () {
     var lockCls = locked ? 'readonly' : 'editable';
     /* iScore comes from the report: lock it unless an application form was used. */
     var iscoreLocked = locked && !c.fromAppForm && String(App.state.iScore || '').trim() !== '';
-    var body =
+    var body;
+    if (isBba) {
+      var today = new Date();
+      var todayText = ('0' + today.getDate()).slice(-2) + '/' +
+        ('0' + (today.getMonth() + 1)).slice(-2) + '/' + today.getFullYear();
+      body = '<div class="grid c2">' +
+        '<div class="field"><label>Customer Name</label>' +
+        '<input class="editable" id="cust-name" value="' + esc(c.name) + '"></div>' +
+        '<div class="field"><label>Report Date</label>' +
+        '<span class="readonly-val" id="cust-reportdate">' + todayText + '</span></div>' +
+        '</div>';
+    } else {
+    body =
       '<div class="grid c4">' +
 
       '<div class="field"><label>Customer Name</label>' +
@@ -191,6 +204,7 @@ App.renderCustomer = function () {
       lastField +
       '</div>' +
       (App.customerDetailsV2 ? App.customerDetailsV2.html() : '');
+    }
     el('intake-customer').innerHTML = card('card-customer', 'STEP A', 'Customer Details', body);
 
     var nameInp = el('cust-name');
@@ -227,7 +241,7 @@ App.renderCustomer = function () {
       App.refreshOutputs();
     };
 
-    if (App.customerDetailsV2) App.customerDetailsV2.bind();
+    if (!isBba && App.customerDetailsV2) App.customerDetailsV2.bind();
   };
 
   var CAPACITIES = ['OWN', 'JOINT', 'GUARANTOR', 'DIRECTOR'];
@@ -1610,7 +1624,15 @@ App.renderCCRIS = function () {
     var ageEl = el('cust-age');
     if (ageEl) ageEl.textContent = c.age != null ? c.age + ' years' : '-';
 
-    [['cust-cardtype', s.customer.cardType], ['cust-reportdate', s.reportDate]
+    /* BBA quotation pages always show today's date. */
+    var reportDateValue = s.reportDate;
+    if (String(App.mode || '').indexOf('bba-') === 0) {
+      var bbaToday = new Date();
+      reportDateValue = ('0' + bbaToday.getDate()).slice(-2) + '/' +
+        ('0' + (bbaToday.getMonth() + 1)).slice(-2) + '/' + bbaToday.getFullYear();
+    }
+
+    [['cust-cardtype', s.customer.cardType], ['cust-reportdate', reportDateValue]
     ].forEach(function (p) {
       var n = el(p[0]);
       if (n) n.textContent = (p[1] === '' || p[1] == null) ? '-' : p[1];

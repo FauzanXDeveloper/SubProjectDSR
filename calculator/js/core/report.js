@@ -57,8 +57,8 @@ function headerHtml(mode) {
     return '<header class="rep-head">' +
       '<img class="rep-logo" src="public/alrajhi_logo.png" alt="Al Rajhi Bank Malaysia">' +
       '<div class="rep-head-txt">' +
-      '<div class="rep-title">Financing &amp; DSR Evaluation Report</div>' +
-      '<div class="rep-sub">' + esc(App.reportLabel(mode) + printPricingLabel) + '</div>' +
+      '<div class="rep-title">' + esc(printTitleOverride || 'Financing & DSR Evaluation Report') + '</div>' +
+      '<div class="rep-sub">' + esc(printSubOverride || (App.reportLabel(mode) + printPricingLabel)) + '</div>' +
       '</div>' +
       '<div class="rep-head-meta">' +
       '<div><span>Applicant</span>' + esc(s.customer.name || '-') + '</div>' +
@@ -385,6 +385,8 @@ function applicantHtml() {
 
   /* ---------------- Home Financing pricing tabs ---------------- */
   var printPricingLabel = '';
+  var printTitleOverride = '';
+  var printSubOverride = '';
 
   function pricingLabel(tab) {
     if (tab === 'homeone') return 'Home One Account (Pricing)';
@@ -392,10 +394,26 @@ function applicantHtml() {
     return 'Property Financing (Structured)';
   }
 
-  function hfPricingHtml(tab) {
+  function bbaSubtitle(tab) {
+    if (tab === 'homeone') return 'Home One Account';
+    if (tab === 'puc') return '(Property Under Construction)';
+    return '(Property Completed)';
+  }
+
+  function bbaSheetHtml(tab) {
     var hp = App.state.hfPricing;
+    var name = App.state.customer.name || '-';
     function rate(v) { return num(v) / 100; }
-    var label = pricingLabel(tab);
+    function signed(v) { return (v >= 0 ? '+' : '') + pct(v, 2); }
+
+    var rows = [];
+    function add(letter, label, value, money) {
+      rows.push('<tr><td class="l">' + letter + '</td><td class="lbl">' + label + '</td>' +
+        '<td class="rm">' + (money ? 'RM' : '') + '</td>' +
+        '<td class="val">' + value + '</td></tr>');
+    }
+
+    var note = '';
 
     if (tab === 'homeone') {
       var ho = hp.homeOne;
@@ -409,34 +427,47 @@ function applicantHtml() {
               tenureYears: ho.t2.tenureYears, spread: rate(ho.t2.spreadPct) }
       });
       var t1 = rh.t1, t2 = rh.t2, tt = rh.totals;
-      var lines = [
-        ['Original Financing Amount', fmt(t1.financing), fmt(t2.financing), fmt(tt.financing)],
-        ['Renovation + Education', fmt(t1.renovation), fmt(t2.renovation), fmt(tt.renovation)],
-        ['MRTT Contribution', fmt(t1.mrtt), fmt(t2.mrtt), fmt(tt.mrtt)],
-        ['Valuation Cost', fmt(t1.valuation), fmt(t2.valuation), fmt(tt.valuation)],
-        ['Legal & Stamping Cost', fmt(t1.legal), fmt(t2.legal), fmt(tt.legal)],
-        ['FEC (Entry Costs)', fmt(t1.fec), fmt(t2.fec), fmt(tt.fec)],
-        ['Financing Tenure (Years)', num(t1.tenure) || '-', num(t2.tenure) || '-', ''],
-        ['Total Financing Amount', fmt(t1.totalFinancing), fmt(t2.totalFinancing), fmt(tt.totalFinancing)],
-        ['Original HF MOF', pct(t1.origMOF, 2), pct(t2.origMOF, 2), pct(tt.origMOF, 2)],
-        ['Total MOF', pct(t1.totalMOF, 2), pct(t2.totalMOF, 2), pct(tt.totalMOF, 2)],
-        ['Ceiling Rate', pct(rh.ceiling, 2), pct(rh.ceiling, 2), pct(rh.ceiling, 2)],
-        ['Selling Price (Ceiling)', fmt(t1.sellingPriceCeiling), fmt(t2.sellingPriceCeiling), fmt(tt.sellingPriceCeiling)],
-        ['Instalment @ Ceiling', fmt(t1.instalmentCeiling), fmt(t2.instalmentCeiling), fmt(tt.instalmentCeiling)],
-        ['SBR', pct(rh.sbr, 2), pct(rh.sbr, 2), ''],
-        ['Spread on SBR', pct(t1.spread, 2), pct(t2.spread, 2), ''],
-        ['Effective Rate', pct(t1.effectiveRate, 2), pct(t2.effectiveRate, 2), ''],
-        ['Instalment @ Effective', fmt(t1.instalmentEffective), fmt(t2.instalmentEffective), fmt(tt.instalmentEffective)]
-      ];
-      return section(label,
-        '<div class="rep-dec-note">Property value ' + fmt(rh.property) + '</div>' +
-        tableRows(['Facility', 'Term Financing 1', 'Term Financing 2', 'Total'], lines.map(function (r) {
-          return { cells: r };
-        })) +
-        '<div class="rep-tbl-wrap">' + dl([
-          ['Blended Effective Rate', pct(rh.blendedRate, 3)],
-          ['Total Monthly Instalment (Effective)', fmt(tt.instalmentEffective)]
-        ], 2) + '</div>');
+
+      function row4(letter, label, a, b, c) {
+        rows.push('<tr><td class="l">' + letter + '</td><td class="lbl">' + label + '</td>' +
+          '<td class="val">' + a + '</td><td class="val">' + b + '</td><td class="val">' + c + '</td></tr>');
+      }
+      function rowSpan(letter, label, value) {
+        rows.push('<tr><td class="l">' + letter + '</td><td class="lbl">' + label + '</td>' +
+          '<td class="val" colspan="3">' + value + '</td></tr>');
+      }
+
+      rowSpan('a', 'Customer Name', esc(name));
+      rowSpan('b', 'Property Value', 'RM ' + fmt(rh.property));
+      rows.push('<tr class="rep-sheet-group"><td></td><td>Facility</td>' +
+        '<td class="val">Term Financing 1</td><td class="val">Term Financing 2</td>' +
+        '<td class="val">Total</td></tr>');
+      row4('c', 'Original Financing Amount', 'RM ' + fmt(t1.financing), 'RM ' + fmt(t2.financing), 'RM ' + fmt(tt.financing));
+      row4('c1', 'Renovation + Education', 'RM ' + fmt(t1.renovation), 'RM ' + fmt(t2.renovation), 'RM ' + fmt(tt.renovation));
+      row4('d', 'MRTT Contribution', 'RM ' + fmt(t1.mrtt), 'RM ' + fmt(t2.mrtt), 'RM ' + fmt(tt.mrtt));
+      row4('e', 'Valuation Cost', 'RM ' + fmt(t1.valuation), 'RM ' + fmt(t2.valuation), 'RM ' + fmt(tt.valuation));
+      row4('f', 'Legal &amp; Stamping Cost', 'RM ' + fmt(t1.legal), 'RM ' + fmt(t2.legal), 'RM ' + fmt(tt.legal));
+      row4('g', 'FEC (Entry Costs) [ e + f ]', 'RM ' + fmt(t1.fec), 'RM ' + fmt(t2.fec), 'RM ' + fmt(tt.fec));
+      row4('h', 'Financing Tenure (years)', num(t1.tenure) || '-', num(t2.tenure) || '-', '');
+      row4('i', 'Total Financing Amount [ c + c1 + d + g ]', 'RM ' + fmt(t1.totalFinancing), 'RM ' + fmt(t2.totalFinancing), 'RM ' + fmt(tt.totalFinancing));
+      row4('j', 'Original HF MOF [ (c + c1) / b ]', pct(t1.origMOF, 2), pct(t2.origMOF, 2), pct(tt.origMOF, 2));
+      row4('k', 'FEC MOF [ g / b ]', pct(t1.fecMOF, 2), pct(t2.fecMOF, 2), pct(tt.fecMOF, 2));
+      row4('l', 'MRTT MOF (Inclusive FEC) [ (d + g) / b ]', pct(t1.mrttMOF, 2), pct(t2.mrttMOF, 2), pct(tt.mrttMOF, 2));
+      row4('m', 'Total Margin of Financing (MOF) [ i / b ]', pct(t1.totalMOF, 2), pct(t2.totalMOF, 2), pct(tt.totalMOF, 2));
+      row4('n', 'Ceiling Rate', pct(rh.ceiling, 2), pct(rh.ceiling, 2), pct(rh.ceiling, 2));
+      row4('o', 'Selling Price (Based on Ceiling Rate)', 'RM ' + fmt(t1.sellingPriceCeiling), 'RM ' + fmt(t2.sellingPriceCeiling), 'RM ' + fmt(tt.sellingPriceCeiling));
+      row4('p', 'Instalment Based on Ceiling Rate', 'RM ' + fmt(t1.instalmentCeiling), 'RM ' + fmt(t2.instalmentCeiling), 'RM ' + fmt(tt.instalmentCeiling));
+      row4('q', 'Standardised Base Rate (SBR)', pct(rh.sbr, 2), pct(rh.sbr, 2), '');
+      row4('r', 'Spread on SBR ( + or - )', signed(t1.spread), signed(t2.spread), '');
+      row4('s', 'Effective Rate', pct(t1.effectiveRate, 2), pct(t2.effectiveRate, 2), '');
+      row4('t', 'Instalment Based on Effective Rate', 'RM ' + fmt(t1.instalmentEffective), 'RM ' + fmt(t2.instalmentEffective), 'RM ' + fmt(tt.instalmentEffective));
+
+      var ratio = rh.property > 0 ? ((tt.mrtt || 0) + (tt.fec || 0)) / rh.property : 0;
+      note = 'MRTT + FEC cost is ' + pct(ratio, 2) + ' of the property value.';
+
+      return '<table class="rep-sheet rep-sheet-4">' +
+        '<tbody>' + rows.join('') + '</tbody></table>' +
+        '<div class="rep-sheet-note">' + note + '</div>';
     }
 
     var o = tab === 'puc' ? hp.puc : hp.structured;
@@ -454,30 +485,63 @@ function applicantHtml() {
           spread: rate(o.spreadPct)
         });
 
-    var pairs = tab === 'puc'
-      ? [
-          ['FEC (Entry Cost)', fmt(r.fec)],
-          ['Total Financing', fmt(r.totalFinancing)],
-          ['Total MOF', pct(r.totalMOF, 2)],
-          ['Effective Rate', pct(r.effectiveRate, 2)],
-          ['Selling Price incl. Grace @ Ceiling', fmt(r.sellingPriceWithGrace)],
-          ['Grace Monthly Profit @ Ceiling', fmt(r.graceMonthlyCeiling)],
-          ['Grace Monthly Profit @ Effective', fmt(r.graceMonthlyEffective)],
-          ['Instalment @ Ceiling (after grace)', fmt(r.instalmentCeiling)],
-          ['Instalment @ Effective (after grace)', fmt(r.instalmentEffective)]
-        ]
-      : [
-          ['FEC (Entry Cost)', fmt(r.fec)],
-          ['Total Financing', fmt(r.totalFinancing)],
-          ['Original HF MOF', pct(r.origMOF, 2)],
-          ['Total MOF', pct(r.totalMOF, 2)],
-          ['Effective Rate', pct(r.effectiveRate, 2)],
-          ['Selling Price @ Ceiling', fmt(r.sellingPrice)],
-          ['Instalment @ Ceiling', fmt(r.instalmentCeiling)],
-          ['Instalment @ Effective', fmt(r.instalmentEffective)]
-        ];
+    var property = num(o.propertyValue), financing = num(o.financing);
+    var mrtt = num(o.mrtt), valuation = num(o.valuation), legal = num(o.legal);
+    var tenure = num(o.tenureYears);
+    var ceiling = rate(o.ceilingPct), base = rate(o.basePct), spread = rate(o.spreadPct);
+    var origMOF = property > 0 ? financing / property : 0;
+    var downPayment = Math.max(0, property - financing);
 
-    return section(label, dl(pairs, 2));
+    add('a', 'Customer Name', esc(name), false);
+    add('b', 'Property Value', fmt(property), true);
+
+    if (tab === 'puc') {
+      add('c', 'Down Payment [ b - d ]', fmt(downPayment), true);
+      add('d', 'Original Financing Amount', fmt(financing), true);
+      add('e', 'MRTT Contribution', fmt(mrtt), true);
+      add('f', 'Valuation Cost', fmt(valuation), true);
+      add('g', 'Legal &amp; Stamping Cost', fmt(legal), true);
+      add('h', 'FEC (Entry Costs) [ f + g ]', fmt(r.fec), true);
+      add('i', 'Financing Tenure (years)', num(tenure) || '-', false);
+      add('j', 'Grace Period (years)', num(o.graceYears) || '-', false);
+      add('k', 'Total Financing Amount [ d + e + h ]', fmt(r.totalFinancing), true);
+      add('l', 'Original HF MOF [ d / b ]', pct(origMOF, 2), false);
+      add('m', 'HF MOF [ d / b ]', pct(origMOF, 2), false);
+      add('n', 'MRTT MOF (Inclusive FEC) [ (e + h) / b ]', pct(r.mrttFecRatio, 2), false);
+      add('o', 'Total Margin of Financing (MOF) [ k / b ]', pct(r.totalMOF, 2), false);
+      add('p', 'Ceiling Rate', pct(ceiling, 2), false);
+      add('q', 'Selling Price (Based on Ceiling Rate)', fmt(r.sellingPriceWithGrace), true);
+      add('r', 'Standardised Base Rate (SBR)', pct(base, 2), false);
+      add('s', 'Spread on SBR ( + or - )', signed(spread), false);
+      add('t', 'Effective Rate', pct(r.effectiveRate, 2), false);
+      add('u', 'Monthly Instalment Based on Ceiling Rate', fmt(r.instalmentCeiling), true);
+      add('v', 'Monthly Instalment during Grace Period', fmt(r.graceMonthlyEffective), true);
+      add('w', 'Monthly Instalment during Completed Period', fmt(r.instalmentEffective), true);
+    } else {
+      add('c', 'Original Financing Amount', fmt(financing), true);
+      add('d', 'MRTT Contribution', fmt(mrtt), true);
+      add('e', 'Valuation Cost', fmt(valuation), true);
+      add('f', 'Legal &amp; Stamping Cost', fmt(legal), true);
+      add('g', 'FEC (Entry Costs) [ e + f ]', fmt(r.fec), true);
+      add('h', 'Financing Tenure (years)', num(tenure) || '-', false);
+      add('i', 'Total Financing Amount [ c + d + g ]', fmt(r.totalFinancing), true);
+      add('j', 'Original HF MOF [ c / b ]', pct(origMOF, 2), false);
+      add('k', 'HF MOF [ c / b ]', pct(origMOF, 2), false);
+      add('l', 'MRTT MOF (Inclusive FEC) [ (d + g) / b ]', pct(r.mrttFecRatio, 2), false);
+      add('m', 'Total Margin of Financing (MOF) [ i / b ]', pct(r.totalMOF, 2), false);
+      add('n', 'Ceiling Rate', pct(ceiling, 2), false);
+      add('o', 'Selling Price (Based on Ceiling Rate)', fmt(r.sellingPrice), true);
+      add('p', 'Instalment Based on Ceiling Rate', fmt(r.instalmentCeiling), true);
+      add('q', 'Standardised Base Rate (SBR)', pct(base, 2), false);
+      add('r', 'Spread on SBR ( + or - )', signed(spread), false);
+      add('s', 'Effective Rate', pct(r.effectiveRate, 2), false);
+      add('t', 'Instalment Based on Effective Rate', fmt(r.instalmentEffective), true);
+    }
+
+    note = 'MRTT + FEC cost is ' + pct(r.mrttFecRatio, 2) + ' of the property value.';
+    return '<table class="rep-sheet">' +
+      '<tbody>' + rows.join('') + '</tbody></table>' +
+      '<div class="rep-sheet-note">' + note + '</div>';
   }
 
   /* ---------------- stress test ---------------- */
@@ -564,21 +628,24 @@ App.buildPrintReport = function () {
     App.computeShared();
     var mode = App.mode;
     var body;
-    if (!App.computed.intakeReady) {
+
+    /* BBA quotation pages print without the income / CCRIS intake. */
+    var modeText = String(mode || '');
+    var pricingTab = modeText.indexOf('bba-') === 0 ? modeText.slice(4) : '';
+    printPricingLabel = '';
+    printTitleOverride = pricingTab ? 'PROPERTY FINANCING CALCULATOR' : '';
+    printSubOverride = pricingTab ? bbaSubtitle(pricingTab) : '';
+
+    if (!App.computed.intakeReady && !pricingTab) {
       body = '<p class="rep-empty">Complete the applicant, Experian and income intake ' +
         'before exporting the evaluation report.</p>';
       host.innerHTML = shellHtml(mode, section('Status', body));
       return;
     }
-    /* A Home Financing pricing tab prints as a quotation: inputs and that
-       pricing only, with no DSR summary. */
-    var modeText = String(mode || '');
-    var pricingTab = modeText.indexOf('bba-') === 0 ? modeText.slice(4) : '';
-    printPricingLabel = '';
 
     host.innerHTML = shellHtml(mode,
       pricingTab
-        ? ('<div class="rep-quote">' + applicantHtml() + hfPricingHtml(pricingTab) + '</div>')
+        ? ('<div class="rep-quote">' + bbaSheetHtml(pricingTab) + '</div>')
         : (applicantHtml() + commitmentsHtml() + incomeHtml() +
            productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)));
   };

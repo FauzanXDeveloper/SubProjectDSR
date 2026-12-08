@@ -816,6 +816,23 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   .rep-quote .rep-dl-item dd { font-size: 10.5px; }
 
   /* sections: flat, no boxes */
+  /* BBA quotation sheet */
+  .rep-sheet { width: 100%; border-collapse: collapse; font-size: 9.5px; margin-top: 2mm; }
+  .rep-sheet th, .rep-sheet td { border: 1px solid #555555; padding: 6px 8px; vertical-align: middle; font-size: 10px; }
+  .rep-sheet thead th {
+    background: #F2F2F2; font-size: 8.5px; text-transform: uppercase;
+    letter-spacing: .04em; font-weight: 700;
+  }
+  .rep-sheet td.l, .rep-sheet th.l { width: 6%; text-align: center; font-size: 8.5px; text-transform: uppercase; }
+  .rep-sheet td.lbl, .rep-sheet th.lbl { text-align: left; }
+  .rep-sheet td.rm, .rep-sheet th.rm { width: 7%; text-align: left; font-size: 8.5px; }
+  .rep-sheet td.val, .rep-sheet th.val {
+    text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .rep-sheet thead th.val { font-weight: 700; }
+  .rep-sheet tr.rep-sheet-group td { background: #F7F7F7; font-weight: 700; }
+  .rep-sheet-note { margin-top: 6px; font-size: 8.5px; font-style: italic; text-align: center; }
+
   .rep-sec { margin: 0 0 18px; break-inside: avoid; }
   .rep-h2 {
     font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
