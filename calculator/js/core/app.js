@@ -119,6 +119,13 @@
       document.getElementById(product.panel).style.display = shouldShow ? '' : 'none';
     });
 
+    /* BBA quotations price the facility only - CCRIS and income do not apply. */
+    var onBbaPage = String(CalculatorApp.mode || '').indexOf('bba-') === 0;
+    ['intake-ccris', 'intake-income'].forEach(function (hostId) {
+      var host = document.getElementById(hostId);
+      if (host) host.style.display = onBbaPage ? 'none' : '';
+    });
+
     document.getElementById('combined-panel').style.display = intakeIsReady ? '' : 'none';
   };
 
