@@ -28,6 +28,9 @@
 
         holderName: '', holderIC: '',
         deductions: { epf: '', pcb: '', socso: '', other: '' },
+        /* EPF (11% of gross) and SOCSO (PERKESO schedule) are derived unless
+           the user types over them. */
+        deductionsAuto: { epf: true, socso: true },
         editedDeductions: {}
       },
       months: [emptyIncomeMonth(), emptyIncomeMonth(), emptyIncomeMonth(),
@@ -95,6 +98,7 @@ function defaultState() {
 
           holderName: '', holderIC: '',
           deductions: { epf: '', pcb: '', socso: '', other: '' },
+          deductionsAuto: { epf: true, socso: true },
           editedDeductions: {}
         },
         bizman: {

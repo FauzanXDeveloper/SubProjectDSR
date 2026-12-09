@@ -55,9 +55,36 @@
 
   function epfVariableRecognition() { return CFG().epfVariablePct / 100; }
 
-  function calcEPFIncome(carumanAhli, epfRatePct, deductions) {
+  function round2(v) { return Math.round((num(v) || 0) * 100) / 100; }
+
+  /*
+    PERKESO builds its schedule on the midpoint of each RM100 wage band
+    (band 5,900.01 - 6,000 uses 5,950) and rounds the employer share up to
+    the nearest 5 sen. The employee share therefore lands on .25 / .75 and
+    the maximum at the RM6,000 ceiling is RM29.75. Rate and ceiling are
+    config values because the schedule changes when the ceiling moves
+    (RM4,000 -> RM5,000 in 2022 -> RM6,000 in Sept 2024).
+  */
+  function socsoEmployee(wage) {
+    var ceiling = num(CFG().socsoWageCeiling) || 6000;
+    var pct = num(CFG().socsoEmployeePct) || 0.5;
+    var w = Math.min(Math.abs(num(wage)), ceiling);
+    if (!(w > 0)) return 0;
+    var bandLow = Math.max(0, (Math.ceil(round2(w / 100)) - 1) * 100);
+    var mid = Math.min(bandLow + 50, ceiling - 50);
+    var raw = mid * (pct / 100);
+    return Math.round(Math.ceil(raw / 0.05 - 1e-9) * 5) / 100;
+  }
+
+  function epfEmployeeIncome(gross, pct) {
+    var p = num(pct) || num(CFG().epfEmployeePct) || CFG().epfDefaultRatePct;
+    return round2(num(gross) * (p / 100));
+  }
+
+  function calcEPFIncome(carumanAhli, epfRatePct, deductions, autoDeductions) {
     var rate = (num(epfRatePct) || CFG().epfDefaultRatePct) / 100;
     var d = deductions || {};
+    var auto = autoDeductions || {};
 
     var monthly = (carumanAhli || []).map(num).map(function (c) {
       return rate > 0 ? c / rate : 0;
@@ -74,7 +101,16 @@
 
     var variableIncome = epfVariableRecognition() * variableRaw;
     var grossIncome = fixedIncome + variableIncome;
-    var totalDeductions = num(d.epf) + num(d.pcb) + num(d.socso) + num(d.other);
+
+    /* EPF (11% of the recognised gross) and SOCSO (PERKESO schedule) are
+       derived unless the user typed their own figure. */
+    var effective = {
+      epf: auto.epf === false ? num(d.epf) : epfEmployeeIncome(grossIncome),
+      pcb: num(d.pcb),
+      socso: auto.socso === false ? num(d.socso) : socsoEmployee(grossIncome),
+      other: num(d.other)
+    };
+    var totalDeductions = effective.epf + effective.pcb + effective.socso + effective.other;
     var netIncome = grossIncome - totalDeductions;
 
     var typeRatio = fixedIncome > 0 ? variableRaw / fixedIncome : 0;
@@ -87,7 +123,9 @@
       variableRaw: variableRaw, incomeType: incomeType, typeRatio: typeRatio,
       avgAllNonZero: avgAllNonZero,
       grossIncome: grossIncome, netIncome: netIncome,
-      totalDeductions: totalDeductions
+      totalDeductions: totalDeductions,
+      deductions: effective,
+      deductionsAuto: { epf: auto.epf !== false, socso: auto.socso !== false }
     };
   }
 
@@ -222,6 +260,8 @@
   Engine.avgNonZero = avgNonZero;
   Engine.calcNormalManual = calcNormalManual;
   Engine.calcEPFIncome = calcEPFIncome;
+  Engine.socsoEmployee = socsoEmployee;
+  Engine.epfEmployeeIncome = epfEmployeeIncome;
   Engine.calcBizman = calcBizman;
   Engine.calcBizmanHF = calcBizmanHF;
   Engine.sumIncomeMonths = sumIncomeMonths;

@@ -91,6 +91,11 @@
       commissionPct: 60,
       epfVariablePct: 60,
       epfDefaultRatePct: 11,
+      epfEmployeePct: 11,
+      /* PERKESO employee share, on the midpoint of each RM100 wage band,
+         capped at the current wage ceiling (RM6,000 from Sept 2024). */
+      socsoEmployeePct: 0.5,
+      socsoWageCeiling: 6000,
       incomeTypeRatioPct: 25,
       bizmanVariationPct: 25
     },

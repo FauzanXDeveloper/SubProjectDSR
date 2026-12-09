@@ -215,7 +215,9 @@ function applicantHtml() {
       body += '<tr><td colspan="9">Deduct Balance Transfer Commitment</td>' +
         '<td class="num">(' + esc(amt(c.btTotal)) + ')</td><td colspan="2"></td></tr>';
     }
-    body += '<tr class="rep-total"><td colspan="9">TOTAL</td>' +
+    body += '<tr class="rep-total"><td colspan="5">TOTAL</td>' +
+      '<td class="num">' + esc(amt(c.totalOutstanding)) + '</td>' +
+      '<td colspan="3"></td>' +
       '<td class="num">' + esc(amt(c.grandTotal)) + '</td><td></td>' +
       '<td class="num">' + esc(amt(c.stressTotal)) + '</td></tr>';
     return '<div class="rep-tbl-wrap"><table class="rep-tbl"><thead><tr>' + th + '</tr></thead>' +
@@ -223,19 +225,19 @@ function applicantHtml() {
   }
 
   function balanceTransferHtml() {
-    var s = App.state;
+    var s = App.state, c = App.computed;
     var rows = (s.bt || []).filter(function (r) {
       return num(r.outstanding) > 0 || num(r.repayment) > 0;
     }).map(function (r, i) {
-    var repayment = r.type === 'BT' ? E.btRepayment(num(r.outstanding)) : num(r.repayment);
     return { cells: [String(i + 1),
       amt(num(r.outstanding)),
-      amt(repayment)] };
+      amt(App.btRepaymentOf(r))] };
     });
     if (!rows.length) return '';
+    rows.push({ _total: true, cells: ['Total', amt(c.btOutstanding), amt(c.btTotal)] });
     return '<div class="rep-tbl-wrap" style="margin-top:10px">' +
-      '<div class="rep-prod-h">Balance Transfer</div>' +
-      tableRows(['No', 'Amount', 'Minimum Payment'], rows) + '</div>';
+      '<div class="rep-prod-h">Balance Transfer / Facilities To Be Settled</div>' +
+      tableRows(['No', 'Outstanding', 'Monthly Repayment'], rows) + '</div>';
   }
 
   function commitmentsHtml() {

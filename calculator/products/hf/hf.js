@@ -115,15 +115,20 @@ function hfJointCCRISRows(a, k) {
     var btRows = (a.bt || []).map(function (r, i) {
 
       var linked = App.btLinkResolve(a.ccris, r) >= 0;
-      var amtDis = (linked || r.type !== 'BT') ? ' disabled' : '';
+      var repAuto = !linked && r.type !== 'BT' && r.repaymentAuto !== false;
+      var repShown = repAuto
+        ? (num(r.outstanding) ? Math.round(E.btRepayment(r.outstanding) * 100) / 100 : '')
+        : r.repayment;
       return '<tr data-bti="' + i + '">' +
         '<td class="editable">' + hfSelect(['BT', 'SETTLE'], r.type, 'data-btf="type"')
           .replace('>BT<', '>CC Balance Transfer<').replace('>SETTLE<', '>Facility Settlement<') + '</td>' +
         '<td class="editable">' + App.btLinkSelectHtml(a.ccris, a.bt, i) +
-        '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" value="' + esc(r.outstanding) + '"' + amtDis + '></td>' +
+        '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" placeholder="Manual amount"' +
+        ' value="' + esc(r.outstanding) + '"' + (linked ? ' disabled' : '') + '></td>' +
         (r.type === 'BT' || linked
           ? '<td class="readonly" id="hfj-btrep-' + k + '-' + i + '">-</td>'
-          : '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money" value="' + esc(r.repayment) + '"></td>') +
+          : '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
+            ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>') +
         '<td><button class="row-del" data-btdel="' + i + '">&times;</button></td></tr>';
     }).join('');
 
@@ -198,13 +203,20 @@ function hfJointCCRISRows(a, k) {
     var d = epf.deductions;
 
     var rate = num(epf.epfRatePct) || 11;
+    var preview = E.calcEPFIncome((epf.months || []).map(function (m) { return m.employee; }),
+      epf.epfRatePct, epf.deductions, epf.deductionsAuto);
+    var eff = preview.deductions || d;
+    var autoD = preview.deductionsAuto || { epf: true, socso: true };
+    var money2 = function (v) { return v === '' || v == null ? '' : String(Math.round(num(v) * 100) / 100); };
     return '<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>#</th><th>Month</th><th>Caruman Ahli</th><th>Implied Income (@' + esc(rate) + '%)</th></tr></thead>' +
       '<tbody data-hfjepf="' + k + '">' + rows + '</tbody></table></div>' +
       '<div class="subhead">Deductions</div>' +
       '<div class="grid c4">' +
-      '<div class="field"><label>EPF</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="epf" value="' + esc(d.epf) + '"></div>' +
+      '<div class="field"><label>EPF' + (autoD.epf ? ' <span class="auto-tag">auto @11%</span>' : '') + '</label>' +
+      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="epf" value="' + esc(money2(eff.epf)) + '" title="11% of the recognised gross income - type your own figure to override, clear it to go back to auto"></div>' +
       '<div class="field"><label>PCB / Zakat</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="pcb" value="' + esc(d.pcb) + '"></div>' +
-      '<div class="field"><label>SOCSO</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="socso" value="' + esc(d.socso) + '"></div>' +
+      '<div class="field"><label>SOCSO' + (autoD.socso ? ' <span class="auto-tag">auto table</span>' : '') + '</label>' +
+      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="socso" value="' + esc(money2(eff.socso)) + '" title="PERKESO schedule (employee 0.5%, ceiling RM6,000) - type your own figure to override, clear it to go back to auto"></div>' +
       '<div class="field"><label>Other</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="other" value="' + esc(d.other) + '"></div></div>';
   }
 
@@ -360,7 +372,21 @@ function hfJointCCRISRows(a, k) {
         App.refreshOutputs();
       } else if (t.dataset.btf != null && tr.dataset.bti != null) {
         if (t.dataset.btf === 'link') return;
-        a.bt[+tr.dataset.bti][t.dataset.btf] = t.value;
+        var jb = a.bt[+tr.dataset.bti];
+        jb[t.dataset.btf] = t.value;
+
+        if (t.dataset.btf === 'repayment') {
+          jb.repaymentAuto = String(t.value).trim() === '';
+        }
+
+        if (t.dataset.btf === 'outstanding' && jb.type !== 'BT' && !jb.link &&
+            jb.repaymentAuto !== false) {
+          var jder = Math.round(E.btRepayment(t.value) * 100) / 100;
+          jb.repayment = jder ? String(jder) : '';
+          var jrep = tr.querySelector('input[data-btf="repayment"]');
+          if (jrep) jrep.value = jb.repayment;
+        }
+
         if (t.dataset.btf === 'type') {
           var b = a.bt[+tr.dataset.bti];
 
@@ -376,7 +402,14 @@ function hfJointCCRISRows(a, k) {
             if (li >= 0) {
               b.repayment = String(Math.round(E.lineCommitment(
                 a.ccris[li], (App.computeHF() || {}).hfType, 'HF').commitment * 100) / 100);
+              b.repaymentAuto = false;
             }
+          }
+
+          if (b.type === 'SETTLE' && !b.link) {
+            b.repaymentAuto = true;
+            var jd2 = Math.round(E.btRepayment(b.outstanding) * 100) / 100;
+            b.repayment = jd2 ? String(jd2) : '';
           }
           rerenderHFJointCCRIS(); return;
         }
@@ -386,8 +419,16 @@ function hfJointCCRISRows(a, k) {
 
     box.addEventListener('change', function (ev) {
       var t = ev.target;
-      if (t.dataset.btf !== 'link') return;
       var tr = t.closest('tr'); if (!tr || tr.dataset.bti == null) return;
+      if (t.dataset.btf === 'repayment') {
+        var rb = a.bt[+tr.dataset.bti];
+        if (rb && rb.repaymentAuto !== false && String(t.value).trim() === '') {
+          var dr = Math.round(E.btRepayment(rb.outstanding) * 100) / 100;
+          t.value = dr ? String(dr) : '';
+        }
+        return;
+      }
+      if (t.dataset.btf !== 'link') return;
       App.applyBtLink(a.ccris, a.bt, +tr.dataset.bti, t.value,
         (App.computeHF() || {}).hfType, 'HF');
       rerenderHFJointCCRIS();
@@ -506,7 +547,16 @@ function hfJointCCRISRows(a, k) {
       var t = ev.target;
       if (t.dataset.jtype != null) { a.type = t.value; rerenderHFJoint(); return; }
       if (t.dataset.bs) { a.bizman[t.dataset.bs] = t.value; App.refreshOutputs(); return; }
-      if (t.dataset.jedf) { a.epf.deductions[t.dataset.jedf] = t.value; App.refreshOutputs(); return; }
+      if (t.dataset.jedf) {
+        var jf = t.dataset.jedf;
+        a.epf.deductions[jf] = t.value;
+        if (jf === 'epf' || jf === 'socso') {
+          var jauto = a.epf.deductionsAuto ||
+            (a.epf.deductionsAuto = { epf: true, socso: true });
+          jauto[jf] = String(t.value).trim() === '';
+        }
+        App.refreshOutputs(); return;
+      }
       var tr = t.closest('tr'); if (!tr) return;
       if (t.dataset.jef != null && tr.dataset.jei != null) {
         var ji = +tr.dataset.jei;
@@ -1003,12 +1053,18 @@ App.computeHF = function () {
 
         if (cell) cell.textContent = amt(App.btRepaymentOf(row, 'HF'));
 
+        var boxB = el('hfj-box-' + k);
+        var trB = boxB && boxB.querySelector('[data-hfjbt="' + k + '"] tr[data-bti="' + i + '"]');
         if (App.btLinkResolve(a.ccris, row) >= 0) {
-          var box = el('hfj-box-' + k);
-          var tr = box && box.querySelector('[data-hfjbt="' + k + '"] tr[data-bti="' + i + '"]');
-          var oi = tr && tr.querySelector('input[data-btf="outstanding"]');
+          var oi = trB && trB.querySelector('input[data-btf="outstanding"]');
           if (oi && oi.value !== String(row.outstanding == null ? '' : row.outstanding)) {
             oi.value = String(row.outstanding == null ? '' : row.outstanding);
+          }
+        } else {
+          var ri = trB && trB.querySelector('input[data-btf="repayment"]');
+          if (ri && document.activeElement !== ri && ri.value !==
+              String(row.repayment == null ? '' : row.repayment)) {
+            ri.value = String(row.repayment == null ? '' : row.repayment);
           }
         }
       });
@@ -1038,10 +1094,19 @@ App.computeHF = function () {
         set('hfj-inc-bizpers-' + k, bz.monthlyPersonalIncome);
       } else if (a.incomeMode === 'EPF') {
         var ei = E.calcEPFIncome((a.epf.months || []).map(function (m) { return m.employee; }),
-          a.epf.epfRatePct, a.epf.deductions);
+          a.epf.epfRatePct, a.epf.deductions, a.epf.deductionsAuto);
         (ei.monthlyIncomes || []).forEach(function (v, i) {
           var cell = el('hfj-epf-mi-' + k + '-' + i);
           if (cell) cell.textContent = fmt(v);
+        });
+        var jbox = el('hfj-box-' + k);
+        var jeff = ei.deductions || {};
+        [['epf', jeff.epf], ['socso', jeff.socso]].forEach(function (p2) {
+          var inp = jbox && jbox.querySelector('[data-jedf="' + p2[0] + '"]');
+          if (!inp) return;
+          if (document.activeElement === inp && String(inp.value).trim() !== '') return;
+          var want = String(Math.round((parseFloat(p2[1]) || 0) * 100) / 100);
+          if (inp.value !== want) inp.value = want;
         });
         set('hfj-inc-fixed-' + k, ei.fixedIncome);
         set('hfj-inc-var-' + k, ei.variableRaw);
@@ -1286,7 +1351,8 @@ App.computeHF = function () {
             if (E.isUnsecuredLine(row)) unsecExisting += Math.abs(num(row.outstanding));
           });
           (ja.bt || []).forEach(function (b) {
-            unsecBtTotal += b.type === 'BT' ? E.btRepayment(b.outstanding) : num(b.repayment);
+            unsecBtTotal += b.type === 'BT' ? E.btRepayment(b.outstanding)
+        : (num(b.repayment) || (b.repaymentAuto === false ? 0 : E.btRepayment(b.outstanding)));
           });
           unsecCommitBase += E.totalCommitments(ja.ccris || [], jaType, 'HF').unsecuredTotal;
         });

@@ -67,7 +67,7 @@
   }
 
   function totalCommitments(rows, cardType, variant) {
-    var total = 0, stressTotal = 0, unsecured = 0;
+    var total = 0, stressTotal = 0, unsecured = 0, outstanding = 0;
     (rows || []).forEach(function (row) {
       var r = lineCommitment(row, cardType, variant);
       total += r.commitment;
@@ -75,8 +75,10 @@
         r.commitment, String(row.floating || '').toUpperCase() === 'YES',
         Engine.stressFactorFor(row));
       if (Engine.isUnsecuredLine(row)) unsecured += r.commitment;
+      outstanding += Math.abs(num(row.outstanding));
     });
-    return { total: total, stressTotal: stressTotal, unsecuredTotal: unsecured };
+    return { total: total, stressTotal: stressTotal,
+      unsecuredTotal: unsecured, outstanding: outstanding };
   }
 
   Engine.lineCommitment = lineCommitment;

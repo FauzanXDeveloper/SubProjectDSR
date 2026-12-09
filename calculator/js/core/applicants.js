@@ -18,7 +18,7 @@
     if (mode !== 'EPF') return null;
     return E.calcEPFIncome(
       ((epf && epf.months) || []).map(function (m) { return m.employee; }),
-      epf && epf.epfRatePct, epf && epf.deductions);
+      epf && epf.epfRatePct, epf && epf.deductions, epf && epf.deductionsAuto);
   }
 
   function emptyBizBlock() {

@@ -127,7 +127,8 @@
     } else if (s.income.normalMode === 'EPF') {
       income = E.calcEPFIncome(
         s.income.epf.months.map(function (m) { return m.employee; }),
-        s.income.epf.epfRatePct, s.income.epf.deductions);
+        s.income.epf.epfRatePct, s.income.epf.deductions,
+        s.income.epf.deductionsAuto);
     } else {
       income = E.calcNormalManual(s.income.manualMonths);
     }
@@ -145,9 +146,13 @@
     var btCC = 0, btPF = 0;
     (s.bt || []).forEach(function (r) {
       if (r.type === 'BT') btCC += E.btRepayment(r.outstanding);
-      else btPF += num(r.repayment);
+      else btPF += num(r.repayment) || E.btRepayment(r.outstanding);
     });
     var btTotal = btCC + btPF;
+
+    /* Everything the customer is paying off today, for the consolidated row. */
+    var btOutstanding = 0;
+    (s.bt || []).forEach(function (r) { btOutstanding += Math.abs(num(r.outstanding)); });
 
     App.computed = {
       age: age,
@@ -156,11 +161,13 @@
       netIncome: income.netIncome || 0,
       totalCommitment: totals.total,
       stressTotal: totals.stressTotal,
+      totalOutstanding: totals.outstanding,
       unsecuredTotal: totals.unsecuredTotal,
       unsecuredOutstanding: unsecuredOutstanding,
       btCC: btCC,
       btPF: btPF,
       btTotal: btTotal,
+      btOutstanding: btOutstanding,
       grandTotal: totals.total - btTotal,
       intakeReady: !!(s.customer.name && s.customer.ic && (income.grossIncome || 0) > 0)
     };
@@ -347,7 +354,10 @@ App.renderCustomer = function () {
       if (variant === 'HF') return o * (E.CONFIG.ccris.btRatePct / 100);
       return E.btRepayment(o);
     }
-    return num(bt.repayment);
+    if (num(bt.repayment)) return num(bt.repayment);
+    /* Manual settlement with no typed instalment falls back to the 5%
+       estimate, exactly like a balance transfer. */
+    return bt.repaymentAuto === false ? 0 : E.btRepayment(bt.outstanding);
   };
 
   App.cardOverrideFor = function (outstanding) {
@@ -405,7 +415,9 @@ App.renderCustomer = function () {
     if (bt.type !== 'BT' && (bt.repayment == null || String(bt.repayment).trim() === '')) {
       bt.repayment = String(Math.round(
         E.lineCommitment(row, cardType, variant).commitment * 100) / 100);
+      bt.repaymentAuto = false;
     }
+    bt.repaymentAuto = false;
   };
 
   App.fixBtLinksOnDelete = function (btList, delIdx) {
@@ -746,15 +758,21 @@ App.renderCCRIS = function () {
     var btRows = (s.bt || []).map(function (r, i) {
 
       var linked = App.btLinkResolve(s.ccris, r) >= 0;
-      var amtDis = (linked || r.type !== 'BT') ? ' disabled' : '';
+      var manual = !linked;
+      var repAuto = manual && r.type !== 'BT' && r.repaymentAuto !== false;
+      var repShown = repAuto
+        ? (num(r.outstanding) ? Math.round(E.btRepayment(r.outstanding) * 100) / 100 : '')
+        : r.repayment;
       return '<tr data-bti="' + i + '">' +
         '<td class="editable">' + selectHtml(['BT', 'SETTLE'], r.type).replace('<select', '<select data-btf="type"')
           .replace('>BT<', '>CC Balance Transfer<').replace('>SETTLE<', '>Facility Settlement<') + '</td>' +
         '<td class="editable">' + App.btLinkSelectHtml(s.ccris, s.bt, i) +
-        '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" value="' + esc(r.outstanding) + '"' + amtDis + '></td>' +
+        '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" placeholder="Manual amount"' +
+        ' value="' + esc(r.outstanding) + '"' + (linked ? ' disabled' : '') + '></td>' +
         (r.type === 'BT' || linked
           ? '<td class="readonly" id="bt-rep-' + i + '">-</td>'
-          : '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money" value="' + esc(r.repayment) + '"></td>') +
+          : '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
+            ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>') +
         '<td><button class="row-del" data-btdel="' + i + '">&times;</button></td></tr>';
     }).join('');
 
@@ -780,7 +798,8 @@ App.renderCCRIS = function () {
       '<th class="num">Commitment</th><th>Floating Rate</th>' +
       '<th class="num">Stress Test<br>Commitment</th><th>Source</th><th></th></tr></thead>' +
       '<tbody id="ccris-tbody">' + rowsHtml + '</tbody>' +
-      '<tfoot><tr class="total-row"><td colspan="10">Total CCRIS Commitment</td>' +
+      '<tfoot><tr class="total-row"><td colspan="5">Total (all records)</td>' +
+      '<td class="num" id="ccris-outstanding-total">-</td><td colspan="4"></td>' +
       '<td class="num" id="ccris-total">-</td><td></td>' +
       '<td class="num" id="ccris-stress-total">-</td><td colspan="2"></td></tr></tfoot></table></div>' +
       '<div style="margin-top:8px"><button class="btn small secondary" id="btn-add-ccris" type="button">+ Add CCRIS / other commitment row</button></div>' +
@@ -790,7 +809,9 @@ App.renderCCRIS = function () {
         ? '<div class="tbl-wrap"><table class="tbl"><thead><tr>' +
           '<th>Type</th><th class="num">Outstanding</th><th class="num">Monthly Repayment</th><th></th>' +
           '</tr></thead><tbody id="bt-tbody">' + btRows + '</tbody>' +
-          '<tfoot><tr class="total-row"><td colspan="2">Total To Be Settled</td>' +
+          '<tfoot><tr class="total-row"><td colspan="2">Total Outstanding To Be Settled</td>' +
+          '<td class="num" id="bt-outstanding-total">-</td><td></td></tr>' +
+          '<tr class="total-row"><td colspan="2">Total Monthly Commitment To Be Settled</td>' +
           '<td class="num" id="bt-total">-</td><td></td></tr>' +
           '<tr class="total-row"><td colspan="2">Grand Total Commitment After Settlement</td>' +
           '<td class="num" id="grand-total">-</td><td></td></tr></tfoot></table></div>'
@@ -819,7 +840,8 @@ App.renderCCRIS = function () {
       App.state.ccris.push(newCCRISRow()); App.renderCCRIS(); App.refreshOutputs();
     };
     el('btn-add-bt').onclick = function () {
-      App.state.bt.push({ type: 'BT', outstanding: '', repayment: '', link: null });
+      App.state.bt.push({ type: 'BT', outstanding: '', repayment: '',
+        repaymentAuto: true, link: null });
       App.renderCCRIS(); App.refreshOutputs();
     };
 
@@ -921,7 +943,24 @@ App.renderCCRIS = function () {
       var tr = ev.target.closest('tr'); if (!tr) return;
       var i = +tr.dataset.bti, f = ev.target.dataset.btf;
       if (f == null || f === 'link') return;
-      App.state.bt[i][f] = ev.target.value;
+      var b = App.state.bt[i];
+      b[f] = ev.target.value;
+
+      if (f === 'repayment') {
+        /* A typed repayment wins; clearing it goes back to the 5% estimate. */
+        b.repaymentAuto = String(ev.target.value).trim() === '';
+      }
+
+      /* A manual settlement row mirrors the CC balance transfer: the
+         monthly repayment follows the amount typed, until it is overwritten. */
+      if (f === 'outstanding' && b.type !== 'BT' && !b.link &&
+          b.repaymentAuto !== false) {
+        var derived = Math.round(E.btRepayment(ev.target.value) * 100) / 100;
+        b.repayment = derived ? String(derived) : '';
+        var rep = tr.querySelector('input[data-btf="repayment"]');
+        if (rep) rep.value = b.repayment;
+      }
+
       if (f === 'type') {
         var b = App.state.bt[i];
 
@@ -937,7 +976,15 @@ App.renderCCRIS = function () {
           if (li >= 0) {
             b.repayment = String(Math.round(E.lineCommitment(
               App.state.ccris[li], App.state.customer.cardType).commitment * 100) / 100);
+            b.repaymentAuto = false;
           }
+        }
+
+        /* Switching to a manual settlement starts from the 5% estimate. */
+        if (b.type === 'SETTLE' && !b.link) {
+          b.repaymentAuto = true;
+          var derivedRep = Math.round(E.btRepayment(b.outstanding) * 100) / 100;
+          b.repayment = derivedRep ? String(derivedRep) : '';
         }
         App.renderCCRIS();
       }
@@ -945,6 +992,15 @@ App.renderCCRIS = function () {
     });
     if (btBody) btBody.addEventListener('change', function (ev) {
       var tr = ev.target.closest('tr'); if (!tr) return;
+      if (ev.target.dataset.btf === 'repayment') {
+        /* Leaving an empty repayment cell restores the 5% estimate. */
+        var rb = App.state.bt[+tr.dataset.bti];
+        if (rb && rb.repaymentAuto !== false && String(ev.target.value).trim() === '') {
+          var dr = Math.round(E.btRepayment(rb.outstanding) * 100) / 100;
+          ev.target.value = dr ? String(dr) : '';
+        }
+        return;
+      }
       if (ev.target.dataset.btf !== 'link') return;
       App.applyBtLink(App.state.ccris, App.state.bt, +tr.dataset.bti,
         ev.target.value, App.state.customer.cardType);
@@ -1345,13 +1401,22 @@ App.renderCCRIS = function () {
     var d = epf.deductions;
 
     var rate = num(epf.epfRatePct) || 11;
+    var preview = E.calcEPFIncome(epf.months.map(function (m) { return m.employee; }),
+      epf.epfRatePct, epf.deductions, epf.deductionsAuto);
+    var eff = preview.deductions || d;
+    var autoD = preview.deductionsAuto || { epf: true, socso: true };
+    var money = function (v) { return v === '' || v == null ? '' : String(Math.round(num(v) * 100) / 100); };
     return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Month</th><th>Caruman Ahli</th><th>Implied Monthly Income (@' + esc(rate) + '%)</th></tr></thead>' +
       '<tbody id="epf-tbody">' + rows + '</tbody></table></div>' +
       '<div class="subhead">Deductions</div>' +
       '<div class="grid c4">' +
-      '<div class="field"><label>EPF</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="epf" value="' + esc(d.epf) + '"></div>' +
+      '<div class="field"><label>EPF' + (autoD.epf ? ' <span class="auto-tag">auto @11%</span>' : '') + '</label>' +
+      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="epf" value="' +
+      esc(money(eff.epf)) + '" title="11% of the recognised gross income - type your own figure to override, clear it to go back to auto"></div>' +
       '<div class="field"><label>PCB / Zakat</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="pcb" value="' + esc(d.pcb) + '"></div>' +
-      '<div class="field"><label>SOCSO</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="socso" value="' + esc(d.socso) + '"></div>' +
+      '<div class="field"><label>SOCSO' + (autoD.socso ? ' <span class="auto-tag">auto table</span>' : '') + '</label>' +
+      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="socso" value="' +
+      esc(money(eff.socso)) + '" title="PERKESO schedule (employee 0.5%, ceiling RM6,000) - type your own figure to override, clear it to go back to auto"></div>' +
       '<div class="field"><label>Other deductions</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="other" value="' + esc(d.other) + '"></div></div>';
   }
 
@@ -1442,7 +1507,16 @@ App.renderCCRIS = function () {
       refreshCopyListsIn('#epf-tbody', s.income.epf.months, 'epf');
     });
     document.querySelectorAll('[data-edf]').forEach(function (inp) {
-      inp.oninput = function () { s.income.epf.deductions[this.dataset.edf] = this.value; App.refreshOutputs(); };
+      inp.oninput = function () {
+        var f = this.dataset.edf;
+        s.income.epf.deductions[f] = this.value;
+        if (f === 'epf' || f === 'socso') {
+          var auto = s.income.epf.deductionsAuto ||
+            (s.income.epf.deductionsAuto = { epf: true, socso: true });
+          auto[f] = String(this.value).trim() === '';
+        }
+        App.refreshOutputs();
+      };
     });
 
     var bt = el('biz-tbody');
@@ -1540,6 +1614,9 @@ App.renderCCRIS = function () {
       s.income.source = 'DOC';
       s.income.sourceMode = 'EPF';
       s.income.epf.editedDeductions = {};
+      s.income.epf.deductionsAuto = { epf: true, socso: true };
+      s.income.epf.deductions.epf = '';
+      s.income.epf.deductions.socso = '';
       App.incomeEditMode = false;
       s.income.epf.parsedMonths = months;
       s.income.epf.months = months.map(function (m) {
@@ -1736,26 +1813,45 @@ App.renderCCRIS = function () {
     if (tot) tot.textContent = amt(c.totalCommitment);
     var stot = el('ccris-stress-total');
     if (stot) stot.textContent = amt(c.stressTotal);
+    var otot = el('ccris-outstanding-total');
+    if (otot) otot.textContent = amt(c.totalOutstanding);
 
     (s.bt || []).forEach(function (row, i) {
       var cell = el('bt-rep-' + i);
       if (cell) cell.textContent = amt(App.btRepaymentOf(row));
 
+      var tr = document.querySelector('#bt-tbody tr[data-bti="' + i + '"]');
       if (App.btLinkResolve(s.ccris, row) >= 0) {
-        var tr = document.querySelector('#bt-tbody tr[data-bti="' + i + '"]');
         var oi = tr && tr.querySelector('input[data-btf="outstanding"]');
         if (oi && oi.value !== String(row.outstanding == null ? '' : row.outstanding)) {
           oi.value = String(row.outstanding == null ? '' : row.outstanding);
         }
+      } else {
+        var ri = tr && tr.querySelector('input[data-btf="repayment"]');
+        if (ri && document.activeElement !== ri && ri.value !==
+            String(row.repayment == null ? '' : row.repayment)) {
+          ri.value = String(row.repayment == null ? '' : row.repayment);
+        }
       }
     });
     var btT = el('bt-total'); if (btT) btT.textContent = amt(c.btTotal);
+    var btO = el('bt-outstanding-total'); if (btO) btO.textContent = amt(c.btOutstanding);
     var gt = el('grand-total'); if (gt) gt.textContent = amt(c.grandTotal);
 
     if (s.customer.type !== 'BIZMAN' && s.income.normalMode === 'EPF') {
       (c.income.monthlyIncomes || []).forEach(function (v, i) {
         var cell = el('epf-mi-' + i);
         if (cell) cell.textContent = fmt(v);
+      });
+
+      /* Keep the derived EPF / SOCSO figures in view as the months change. */
+      var eff = c.income.deductions || {};
+      [['epf', eff.epf], ['socso', eff.socso]].forEach(function (p) {
+        var inp = document.querySelector('[data-edf="' + p[0] + '"]');
+        if (!inp) return;
+        if (document.activeElement === inp && String(inp.value).trim() !== '') return;
+        var want = String(Math.round(num(p[1]) * 100) / 100);
+        if (inp.value !== want) inp.value = want;
       });
     }
     if (s.customer.type === 'BIZMAN') {
