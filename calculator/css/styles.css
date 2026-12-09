@@ -798,7 +798,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   .rep-shell > tfoot { display: table-footer-group; }
   .rep-shell > thead > tr > td { padding: 12mm 0 0; vertical-align: top; }
   .rep-shell > tfoot > tr > td { height: 24mm; padding: 0; }
-  .rep-shell > tfoot > tr > td.rep-foot-room { height: 36mm; }
+  .rep-shell > tfoot > tr > td.rep-foot-room { height: 30mm; }
   .rep-shell > tbody > tr > td { padding: 0; vertical-align: top; }
 
   /* header */
@@ -952,7 +952,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     text-transform: uppercase; letter-spacing: .05em;
   }
   .rep-foot-summary span b { font-size: 9.5px; }
-  .rep-foot-legal { text-align: center; }
+  .rep-foot-legal { text-align: center; white-space: nowrap; font-size: 6.5px; }
 
 }
 

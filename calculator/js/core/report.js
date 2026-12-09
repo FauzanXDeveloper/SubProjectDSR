@@ -68,11 +68,9 @@ function headerHtml(mode) {
 
   function footerHtml(band) {
     return '<footer class="rep-foot">' + (band || '') +
-      '<div class="rep-foot-legal">' +
-      'Copyright &copy; ' + new Date().getFullYear() + ' Al Rajhi Banking &amp; Investment Corporation (Malaysia) Bhd<br>' +
-      'Built by Retail Credit Risk (RCR) since July 2026<br>' +
-      'For internal credit evaluation use only.' +
-      '</div></footer>';
+      '<div class="rep-foot-legal">Copyright &copy; ' + new Date().getFullYear() +
+      ' Al Rajhi Banking &amp; Investment Corporation (Malaysia) Bhd &middot; ' +
+      'Built by Retail Credit Risk (RCR) &middot; For internal credit evaluation use only.</div></footer>';
   }
 
   function shellHtml(mode, content, band) {
