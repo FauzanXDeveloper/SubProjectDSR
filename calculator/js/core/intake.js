@@ -830,11 +830,10 @@ App.renderCCRIS = function () {
         ? '<div class="tbl-wrap"><table class="tbl"><thead><tr>' +
           '<th>Type</th><th class="num">Outstanding</th><th class="num">Monthly Repayment</th><th></th>' +
           '</tr></thead><tbody id="bt-tbody">' + btRows + '</tbody>' +
-          '<tfoot><tr class="total-row"><td colspan="2">Total Outstanding To Be Settled</td>' +
-          '<td class="num" id="bt-outstanding-total">-</td><td></td></tr>' +
-          '<tr class="total-row"><td colspan="2">Total Monthly Commitment To Be Settled</td>' +
+          '<tfoot><tr class="total-row"><td colspan="2">Total Monthly Commitment To Be Settled</td>' +
           '<td class="num" id="bt-total">-</td><td></td></tr>' +
-          '<tr class="total-row"><td colspan="2">Grand Total Commitment After Settlement</td>' +
+          '<tr class="total-row total-3"><td>Grand Total Commitment After Settlement</td>' +
+          '<td class="num" id="bt-outstanding-total">-</td>' +
           '<td class="num" id="grand-total">-</td><td></td></tr></tfoot></table></div>'
         : '') +
       '<div style="margin-top:8px"><button class="btn small secondary" id="btn-add-bt" type="button">+ Add settlement row</button></div>';
@@ -1829,7 +1828,7 @@ App.renderCCRIS = function () {
     });
     var btT = el('bt-total'); if (btT) btT.textContent = amt(c.btTotal);
     var btO = el('bt-outstanding-total'); if (btO) btO.textContent = amt(c.btOutstanding);
-    var gt = el('grand-total'); if (gt) gt.textContent = amt(c.grandTotal);
+    var gt = el('grand-total'); if (gt) gt.textContent = amt(c.grandTotal, false);
 
     if (s.customer.type !== 'BIZMAN' && s.income.normalMode === 'EPF') {
       (c.income.monthlyIncomes || []).forEach(function (v, i) {
