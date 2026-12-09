@@ -129,23 +129,30 @@
   App.incomeEditMode = false;
 
   /*
-    Salary / payslip mode: every PCB cell follows the table on that month's
-    gross until the user types their own figure in it (then it is left alone,
-    and clearing the cell puts it back on auto). Imported payslip PCB is
-    treated as typed, so it is never overwritten.
+    Salary / payslip mode: every PCB and SOCSO/EIS cell follows the tables on
+    that month's gross (basic + fixed allowance + other income + commission +
+    OT). A figure typed by the user is left alone; clearing the cell puts it
+    back on auto. Imported payslip figures are treated as typed.
   */
   App.syncManualPcb = function () {
     var s = App.state;
     if (!s || s.customer.type === 'BIZMAN') return;
     var prof = App.pcbProfile ? App.pcbProfile() : null;
-    if (!prof || !prof.maritalStatus || !E.pcb) return;
     (s.income.manualMonths || []).forEach(function (m) {
-      if (!m || m.pcbAuto === false) return;
+      if (!m) return;
       var gross = num(m.basic) + num(m.fixedAllowance) + num(m.other) +
         num(m.commission) + num(m.ot);
-      var v = E.pcb.lookup(gross, prof.maritalStatus, prof.spouseWorking, prof.dependants);
-      m.pcb = v > 0 ? String(Math.round(v * 100) / 100) : '';
-      m.pcbAuto = true;
+
+      if (m.pcbAuto !== false && prof && prof.maritalStatus && E.pcb) {
+        var v = E.pcb.lookup(gross, prof.maritalStatus, prof.spouseWorking, prof.dependants);
+        m.pcb = v > 0 ? String(Math.round(v * 100) / 100) : '';
+        m.pcbAuto = true;
+      }
+      if (m.socsoAuto !== false) {
+        var soc = E.socsoEmployee ? E.socsoEmployee(gross) : 0;
+        m.socso = soc > 0 ? String(Math.round(soc * 100) / 100) : '';
+        m.socsoAuto = true;
+      }
     });
   };
 
@@ -1466,6 +1473,8 @@ App.renderCCRIS = function () {
       s.income.manualMonths[i][ev.target.dataset.mf] = ev.target.value;
       if (ev.target.dataset.mf === 'pcb') {
         s.income.manualMonths[i].pcbAuto = String(ev.target.value).trim() === '';
+      } else if (ev.target.dataset.mf === 'socso') {
+        s.income.manualMonths[i].socsoAuto = String(ev.target.value).trim() === '';
       }
 
       if (s.income.source === 'DOC' && s.income.sourceMode === 'MANUAL' && App.incomeEditMode) {
@@ -1729,7 +1738,7 @@ App.renderCCRIS = function () {
           commission: strVal(d.commission), ot: strVal(d.ot),
           epf: strVal(d.epf), pcb: strVal(d.pcb), socso: strVal(num(d.socso) + num(d.eis)),
           otherDeduction: strVal(d.otherDeduction), edited: false,
-          pcbAuto: false
+          pcbAuto: false, socsoAuto: false
         };
 
         months[j].orig = {};
@@ -1838,12 +1847,16 @@ App.renderCCRIS = function () {
        is typed (the value is already in the model, this paints it). */
     if (s.customer.type !== 'BIZMAN' && s.income.normalMode === 'MANUAL') {
       (s.income.manualMonths || []).forEach(function (m, i) {
-        if (!m || m.pcbAuto === false) return;
-        var inp = document.querySelector(
-          '#income-manual-tbody tr[data-mi="' + i + '"] input[data-mf="pcb"]');
-        if (!inp || document.activeElement === inp) return;
-        var want = m.pcb == null ? '' : String(m.pcb);
-        if (inp.value !== want) inp.value = want;
+        if (!m) return;
+        ['pcb', 'socso'].forEach(function (f) {
+          if (f === 'pcb' && m.pcbAuto === false) return;
+          if (f === 'socso' && m.socsoAuto === false) return;
+          var inp = document.querySelector(
+            '#income-manual-tbody tr[data-mi="' + i + '"] input[data-mf="' + f + '"]');
+          if (!inp || document.activeElement === inp) return;
+          var want = m[f] == null ? '' : String(m[f]);
+          if (inp.value !== want) inp.value = want;
+        });
       });
     }
 

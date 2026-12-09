@@ -364,7 +364,8 @@ function getModeFileSuffix(mode) {
       h.hoa.t1.spreadPct = t1src.spreadPct || '';
       h.hoa.t1.sbrPct = src.sbrPct || h.hoa.t1.sbrPct;
       h.hoa.t2.financing = t2src.financing || '';
-      h.hoa.t2.financingAuto = false;
+      /* Keep Term 2 on the BT auto so the actual settlement drives it. */
+      h.hoa.t2.financingAuto = true;
       h.hoa.t2.tenureYears = t2src.tenureYears || '';
       h.hoa.t2.spreadPct = t2src.spreadPct || '';
       h.hoa.t2.sbrPct = src.sbrPct || h.hoa.t2.sbrPct;

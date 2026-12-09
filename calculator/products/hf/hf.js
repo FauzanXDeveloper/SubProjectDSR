@@ -858,10 +858,10 @@ App.renderHF = function () {
         ho.t2.valuation = '0'; ho.t2.legal = '0';
         ho.t2.sbrPct = ho.t1.sbrPct;
         if (num(ho.t2.tenureYears) > 10) ho.t2.tenureYears = '10';
-        /* Term 2 is funded by the facilities being settled; hand cash is
-           whatever is still needed to reach the property value. */
+        /* Term 2 is funded by the facilities being settled. */
         if (ho.t2.financingAuto !== false) {
-          ho.t2.financing = String(hoaBtOutstanding());
+          var hoaBt = hoaBtOutstanding();
+          if (hoaBt > 0) ho.t2.financing = String(hoaBt);
         }
       }
       var termGrid = function (t, p, coreOnly) {
@@ -961,7 +961,8 @@ App.computeHF = function () {
 
     if (h.product === 'HOME ONE ACCOUNT' && h.hoa.t2) {
       if (h.hoa.t2.financingAuto !== false) {
-        h.hoa.t2.financing = String(hoaBtOutstanding());
+        var hocBt = hoaBtOutstanding();
+        if (hocBt > 0) h.hoa.t2.financing = String(hocBt);
       }
     }
 
@@ -1605,7 +1606,8 @@ App.computeHF = function () {
       html = '<div class="tile-grid" style="margin-top:12px">' +
         tile('FEC (Entry Cost)', fmt(rp.fec)) +
         tile('Total Financing', fmt(rp.totalFinancing)) +
-        tile('Total MOF', fmtPct(rp.totalMOF)) +
+        tile('Original MOF', fmtPct(rp.origMOF, 2)) +
+        tile('Total MOF', fmtPct(rp.totalMOF, 2)) +
         tile('Effective Rate', fmtPct(rp.effectiveRate, 2)) +
         tile('Selling Price incl Grace @ Ceiling', fmt(rp.sellingPriceWithGrace), 'accent') +
         tile('Grace Monthly Profit @ Ceiling', fmt(rp.graceMonthlyCeiling)) +

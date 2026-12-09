@@ -76,13 +76,15 @@
     return {
       fec: fec,
       totalFinancing: totalFin,
+      origMOF: property > 0 ? financing / property : 0,
       totalMOF: property > 0 ? totalFin / property : 0,
       mrttFecRatio: mrttFecRatio,
       effectiveRate: effRate,
       sellingPriceWithGrace: sellingWithGrace,
       instalmentCeiling: Engine.monthlyInstalment(ceiling, tenure, totalFin),
-      graceMonthlyCeiling: Math.round(graceMonthlyCeiling),
-      graceMonthlyEffective: Math.round(graceMonthlyEffective),
+      /* Keep the sen - these are actual monthly profit amounts. */
+      graceMonthlyCeiling: Math.round(graceMonthlyCeiling * 100) / 100,
+      graceMonthlyEffective: Math.round(graceMonthlyEffective * 100) / 100,
       instalmentEffective: Engine.monthlyInstalment(effRate, tenure, totalFin),
       note: mrttFecRatio <= 0.05 ? 'MRTT + FEC within 5%' : 'MRTT + FEC exceeded 5%'
     };
