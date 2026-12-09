@@ -43,6 +43,78 @@
     return String(value == null ? '' : value).toUpperCase().replace(/\s+/g, ' ').trim();
   }
 
+  var CHILDREN = [];
+  for (var ci = 0; ci <= 10; ci++) CHILDREN.push([String(ci), String(ci)]);
+
+  /* Married -> K/KA(n); single -> Bujang. */
+  function maritalFromText(value) {
+    var t = String(value || '').toLowerCase();
+    if (/single|bujang/.test(t)) return 'SINGLE';
+    if (/married|kahwin|berkahwin|spouse/.test(t)) return 'MARRIED';
+    return '';
+  }
+
+  function spouseFromText(value) {
+    var t = String(value || '').toLowerCase().trim();
+    if (!t) return '';
+    if (/not working|tidak bekerja|housewife|surirumah|unemployed/.test(t)) return 'NO';
+    if (/working|bekerja|employed/.test(t)) return 'YES';
+    return 'YES';   /* an occupation / employer was filled in */
+  }
+
+  /* Writes only the PCB fields; returns what was applied. */
+  function applyPcbProfile(fields) {
+    var c = App.state.customer, applied = [];
+    var marital = maritalFromText(fields.maritalStatus);
+    if (marital) {
+      c.maritalStatus = marital;
+      applied.push('marital status ' + (marital === 'MARRIED' ? 'married' : 'single'));
+    }
+    var dep = fields.dependants;
+    if (dep != null && String(dep).trim() !== '') {
+      var n = parseInt(dep, 10);
+      if (isFinite(n)) {
+        n = Math.max(0, Math.min(10, n));
+        c.pcbDependants = String(n);
+        applied.push(n + ' dependant' + (n === 1 ? '' : 's'));
+      }
+    }
+    var spouse = spouseFromText(fields.spouseWorking || fields.spouseOccupation ||
+      fields.spouseEmployment);
+    if (spouse) {
+      c.spouseWorking = spouse;
+      applied.push('spouse ' + (spouse === 'YES' ? 'working' : 'not working'));
+    }
+    return applied;
+  }
+
+  async function handlePcbForm(files) {
+    var file = files[0];
+    if (!file) return;
+    App.dzState('dz-pcbform', 'loading', 'Reading ' + esc(file.name) + ' ...');
+    try {
+      var parsed = await E.appForm.extract(file);
+      if (!parsed.ok) {
+        App.dzState('dz-pcbform', 'error', parsed.warnings.join(' ') || 'Could not read this form.');
+        return;
+      }
+      var applied = applyPcbProfile(parsed.fields || {});
+      App.renderCustomer();
+      App.renderIncome();
+      App.refreshOutputs();
+      if (!applied.length) {
+        App.dzState('dz-pcbform', 'error',
+          'Marital status / dependants not found on this form - set them manually.');
+      } else {
+        App.dzState('dz-pcbform', 'success', 'Read from the form: ' + applied.join(', ') +
+          '. Set Spouse Working if it is not printed on the form.');
+      }
+    } catch (error) {
+      App.dzState('dz-pcbform', 'error', 'Extraction failed: ' + esc(error.message));
+      console.error(error);
+    }
+  }
+
   function selected(options, value) {
     return options.map(function (option) {
       return '<option value="' + esc(option[0]) + '"' +
@@ -144,7 +216,31 @@
       '<option value="">Select</option>' + selected(bucketOptions, c.workplaceLocation) +
       '</select>' + otherField('cust-workplace-other', c.workplaceLocationOther, placeOther, 'City / area') +
       '</div>' +
-      '</div>';
+      '</div>' +
+
+      '<div class="subhead appform-sub">PCB / Tax Profile</div>' +
+      '<div class="grid c3">' +
+      '<div class="field"><label>Marital Status</label>' +
+      '<select class="editable" id="cust-marital">' +
+      '<option value="">Select</option>' +
+      selected([['SINGLE', 'Single'], ['MARRIED', 'Married']], c.maritalStatus) +
+      '</select></div>' +
+      '<div class="field"><label>Spouse Working</label>' +
+      '<select class="editable" id="cust-spouse">' +
+      '<option value="">Select</option>' +
+      selected([['YES', 'Working'], ['NO', 'Not working']], c.spouseWorking) +
+      '</select></div>' +
+      '<div class="field"><label>Number of Children</label>' +
+      '<select class="editable" id="cust-pcb-dep">' +
+      '<option value="">Select</option>' +
+      selected(CHILDREN, c.pcbDependants) +
+      '</select></div>' +
+      '</div>' +
+      '<div class="dropzone" id="dz-pcbform">' +
+      '<div class="dz-title">Application form - PCB details</div>' +
+      '<div class="dz-sub">Drop or click &middot; PDF &middot; fills marital status and dependants</div>' +
+      '<input type="file" id="file-pcbform" accept=".pdf" style="display:none"></div>' +
+      '<div id="dz-pcbform-msg"></div>';
   }
 
 
@@ -178,6 +274,9 @@
 
     var household = householdFromDependants(f.dependants);
     if (household) c.householdSize = household;
+
+    /* Same form values drive the PCB table. */
+    applyPcbProfile(f);
 
     var geo = workplaceFromForm(f);
     c.workplaceLocation = geo.bucket;
@@ -252,6 +351,32 @@
   function bind() {
     if (App.bindDropzone) {
       App.bindDropzone('dz-appform', 'file-appform', handleFiles, false);
+      App.bindDropzone('dz-pcbform', 'file-pcbform', handlePcbForm, false);
+    }
+
+    var marital = el('cust-marital');
+    if (marital) {
+      marital.onchange = function () {
+        App.state.customer.maritalStatus = this.value;
+        App.renderIncome();
+        App.refreshOutputs();
+      };
+    }
+    var spouse = el('cust-spouse');
+    if (spouse) {
+      spouse.onchange = function () {
+        App.state.customer.spouseWorking = this.value;
+        App.renderIncome();
+        App.refreshOutputs();
+      };
+    }
+    var pcbDep = el('cust-pcb-dep');
+    if (pcbDep) {
+      pcbDep.onchange = function () {
+        App.state.customer.pcbDependants = this.value;
+        App.renderIncome();
+        App.refreshOutputs();
+      };
     }
 
     var nature = el('cust-nature');

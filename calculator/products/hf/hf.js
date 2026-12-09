@@ -1156,7 +1156,8 @@ App.computeHF = function () {
         set('hfj-inc-bizpers-' + k, bz.monthlyPersonalIncome);
       } else if (a.incomeMode === 'EPF') {
         var ei = E.calcEPFIncome((a.epf.months || []).map(function (m) { return m.employee; }),
-          a.epf.epfRatePct, a.epf.deductions, a.epf.deductionsAuto);
+          a.epf.epfRatePct, a.epf.deductions, a.epf.deductionsAuto,
+          App.pcbProfile ? App.pcbProfile() : null);
         (ei.monthlyIncomes || []).forEach(function (v, i) {
           var cell = el('hfj-epf-mi-' + k + '-' + i);
           if (cell) cell.textContent = fmt(v);

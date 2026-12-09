@@ -104,6 +104,13 @@
   }
   App.loadedIncomeMismatch = loadedIncomeMismatch;
 
+  /* Tax profile used by the LHDN PCB table. */
+  App.pcbProfile = function () {
+    var c = (App.state && App.state.customer) || {};
+    return { maritalStatus: c.maritalStatus,
+      spouseWorking: c.spouseWorking, dependants: c.pcbDependants };
+  };
+
   App.jointIncomeMismatch = function (a, expName, expIC) {
     var epf = (a && a.epf) || {};
     if (!(epf.holderName || epf.holderIC)) return null;
@@ -128,9 +135,9 @@
       income = E.calcEPFIncome(
         s.income.epf.months.map(function (m) { return m.employee; }),
         s.income.epf.epfRatePct, s.income.epf.deductions,
-        s.income.epf.deductionsAuto);
+        s.income.epf.deductionsAuto, App.pcbProfile());
     } else {
-      income = E.calcNormalManual(s.income.manualMonths);
+      income = E.calcNormalManual(s.income.manualMonths, App.pcbProfile());
     }
 
     s.customer.cardType = (income.grossIncome || 0) >= E.CONFIG.classBreak ? 'TYPE B' : 'TYPE A';
@@ -1329,6 +1336,16 @@ App.renderCCRIS = function () {
   }
   App.autofillEpfLabels = autofillEpfLabels;
 
+  /* Grey placeholder on an empty PCB cell - the figure the table would use. */
+  function manualPcbHint(m) {
+    var prof = App.pcbProfile ? App.pcbProfile() : null;
+    if (!prof || !prof.maritalStatus || !E.pcb) return '';
+    var gross = num(m.basic) + num(m.fixedAllowance) + num(m.other) +
+      num(m.commission) + num(m.ot);
+    var v = E.pcb.lookup(gross, prof.maritalStatus, prof.spouseWorking, prof.dependants);
+    return v ? String(v) : '';
+  }
+
   function renderManualForm(locked) {
     var months = App.state.income.manualMonths;
     var head = '<tr><th>Month</th>' + MONTH_COLS.map(function (c) {
@@ -1348,10 +1365,13 @@ App.renderCCRIS = function () {
           var listHtml = isText ? '' :
             '<datalist id="' + listId + '">' +
             copyDatalistOptionsHtml(months, i, c[0], 'manual') + '</datalist>';
+          var pcbHint = (c[0] === 'pcb' && !rowLocked &&
+            String(m.pcb == null ? '' : m.pcb).trim() === '') ? manualPcbHint(m) : '';
           var inputHtml = '<input class="' + cls + '" data-mf="' + c[0] + '"' +
             (isText ? '' : ' data-copy-list="' + listId + '"') +
             (isText ? '' : ' type="text" inputmode="decimal" data-fmt="money"') +
             ' autocomplete="off"' + rowDisabled +
+            (pcbHint ? ' placeholder="' + esc(pcbHint) + '"' : '') +
             (rowLocked ? ' title="Imported value - click Edit income to change"' : '') +
             ' value="' + esc(m[c[0]]) + '">';
           if (!isText) {
@@ -1398,7 +1418,7 @@ App.renderCCRIS = function () {
 
     var rate = num(epf.epfRatePct) || 11;
     var preview = E.calcEPFIncome(epf.months.map(function (m) { return m.employee; }),
-      epf.epfRatePct, epf.deductions, epf.deductionsAuto);
+      epf.epfRatePct, epf.deductions, epf.deductionsAuto, App.pcbProfile());
     var eff = preview.deductions || d;
     var money = function (v) { return v === '' || v == null ? '' : String(Math.round(num(v) * 100) / 100); };
     var soc = E.socsoBreakdown ? E.socsoBreakdown(preview.grossIncome) : null;
@@ -1414,7 +1434,9 @@ App.renderCCRIS = function () {
       '<div class="field"><label>EPF</label>' +
       '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="epf" value="' +
       esc(money(eff.epf)) + '" title="' + esc('11% of the recognised gross income - type your own figure to override, clear it to go back to auto') + '"></div>' +
-      '<div class="field"><label>PCB / Zakat</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="pcb" value="' + esc(d.pcb) + '"></div>' +
+      '<div class="field"><label>PCB / Zakat</label>' +
+      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="pcb" value="' +
+      esc(money(eff.pcb)) + '" title="' + esc('LHDN PCB table from the marital status, spouse and children in Step A - type your own figure to override, clear it to go back to auto') + '"></div>' +
       '<div class="field"><label>SOCSO / EIS</label>' +
       '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="socso" value="' +
       esc(money(eff.socso)) + '" title="' + esc(socsoTip) + '"></div>' +
@@ -1511,9 +1533,9 @@ App.renderCCRIS = function () {
       inp.oninput = function () {
         var f = this.dataset.edf;
         s.income.epf.deductions[f] = this.value;
-        if (f === 'epf' || f === 'socso') {
+        if (f === 'epf' || f === 'socso' || f === 'pcb') {
           var auto = s.income.epf.deductionsAuto ||
-            (s.income.epf.deductionsAuto = { epf: true, socso: true });
+            (s.income.epf.deductionsAuto = { epf: true, socso: true, pcb: true });
           auto[f] = String(this.value).trim() === '';
         }
         App.refreshOutputs();
@@ -1615,9 +1637,10 @@ App.renderCCRIS = function () {
       s.income.source = 'DOC';
       s.income.sourceMode = 'EPF';
       s.income.epf.editedDeductions = {};
-      s.income.epf.deductionsAuto = { epf: true, socso: true };
+      s.income.epf.deductionsAuto = { epf: true, socso: true, pcb: true };
       s.income.epf.deductions.epf = '';
       s.income.epf.deductions.socso = '';
+      s.income.epf.deductions.pcb = '';
       App.incomeEditMode = false;
       s.income.epf.parsedMonths = months;
       s.income.epf.months = months.map(function (m) {
@@ -1843,7 +1866,7 @@ App.renderCCRIS = function () {
 
       /* Keep the derived EPF / SOCSO figures in view as the months change. */
       var eff = c.income.deductions || {};
-      [['epf', eff.epf], ['socso', eff.socso]].forEach(function (p) {
+      [['epf', eff.epf], ['socso', eff.socso], ['pcb', eff.pcb]].forEach(function (p) {
         var inp = document.querySelector('[data-edf="' + p[0] + '"]');
         if (!inp) return;
         if (document.activeElement === inp && String(inp.value).trim() !== '') return;

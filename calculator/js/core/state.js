@@ -64,6 +64,12 @@ function defaultState() {
         natureOfEmployment: '',
         natureOfEmploymentOther: '',
         householdSize: '',
+
+        /* PCB / tax profile: drives the LHDN tax table. */
+        maritalStatus: '',
+        spouseWorking: '',
+        pcbDependants: '',
+
         workplaceLocation: '',
         workplaceLocationOther: '',
         companyAddress: '',

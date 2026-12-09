@@ -12,7 +12,15 @@
     return nz.length ? sum(nz) / nz.length : 0;
   }
 
-  function calcNormalManual(months) {
+  /* The LHDN table only applies once a marital status is chosen. */
+  function pcbFromTable(gross, profile) {
+    if (!profile || !String(profile.maritalStatus || '').trim()) return null;
+    if (!window.Engine.pcb) return null;
+    return window.Engine.pcb.lookup(gross, profile.maritalStatus,
+      profile.spouseWorking, profile.dependants);
+  }
+
+  function calcNormalManual(months, pcbProfile) {
     var m = months || [];
     var get = function (k) { return m.map(function (r) { return num(r && r[k]); }); };
     var basics = get('basic'), fixed = get('fixedAllowance'), others = get('other');
@@ -37,10 +45,14 @@
     var denom = basicRecog + avgFixed + avgComm;
     var ratio = denom > 0 ? (basicRecog + avgFixed + average60Comm) / denom : 0;
     var average60EPF = avgEPF * ratio;
-    var avgPCB = avgPCBRaw * ratio;
     var avgSocso = avgSocsoRaw * ratio;
 
     var grossIncome = basicRecog + avgFixed + avgOther + average60Comm + avgOT;
+
+    /* Payslip PCB wins; with none keyed the table estimates it from the
+       recognised gross so net income is still after tax. */
+    var tablePcb = (sum(pcbs) > 0) ? null : pcbFromTable(grossIncome, pcbProfile);
+    var avgPCB = tablePcb != null ? tablePcb : avgPCBRaw * ratio;
     var netIncome = grossIncome - average60EPF - avgPCB - avgSocso - avgOtherDeduction;
 
     return {
@@ -98,7 +110,7 @@
     return round2(num(gross) * (p / 100));
   }
 
-  function calcEPFIncome(carumanAhli, epfRatePct, deductions, autoDeductions) {
+  function calcEPFIncome(carumanAhli, epfRatePct, deductions, autoDeductions, pcbProfile) {
     var rate = (num(epfRatePct) || CFG().epfDefaultRatePct) / 100;
     var d = deductions || {};
     var auto = autoDeductions || {};
@@ -121,9 +133,10 @@
 
     /* EPF (11% of the recognised gross) and SOCSO (PERKESO schedule) are
        derived unless the user typed their own figure. */
+    var tablePcb = auto.pcb === false ? null : pcbFromTable(grossIncome, pcbProfile);
     var effective = {
       epf: auto.epf === false ? num(d.epf) : epfEmployeeIncome(grossIncome),
-      pcb: num(d.pcb),
+      pcb: tablePcb != null ? tablePcb : num(d.pcb),
       socso: auto.socso === false ? num(d.socso) : socsoEmployee(grossIncome),
       other: num(d.other)
     };
@@ -142,7 +155,8 @@
       grossIncome: grossIncome, netIncome: netIncome,
       totalDeductions: totalDeductions,
       deductions: effective,
-      deductionsAuto: { epf: auto.epf !== false, socso: auto.socso !== false }
+      deductionsAuto: { epf: auto.epf !== false, socso: auto.socso !== false,
+        pcb: auto.pcb !== false && tablePcb != null }
     };
   }
 
