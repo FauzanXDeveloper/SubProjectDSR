@@ -1259,7 +1259,7 @@ App.computeHF = function () {
         existing: pf.pfAggregate.existingPF,
         newAmount: pf.pfAggregate.newPF,
         total: pf.pfAggregate.totalPF,
-        netIncome: net
+        grossIncome: (r.income && r.income.grossIncome) || 0
       }) +
       R.aggregate({
         title: 'HF Aggregated (Outstanding)',
@@ -1267,7 +1267,7 @@ App.computeHF = function () {
         existing: hfAgg.existing,
         newAmount: hfAgg.newAmount,
         total: hfAgg.total,
-        netIncome: net
+        grossIncome: (r.income && r.income.grossIncome) || 0
       }) +
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
@@ -1424,7 +1424,7 @@ App.computeHF = function () {
           existing: hfAggregate.existing,
           newAmount: hfAggregate.newAmount,
           total: hfAggregate.total,
-          netIncome: netIncome
+          grossIncome: (r.income && r.income.grossIncome) || 0
         }) +
         '<div class="result-card">' +
         '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +

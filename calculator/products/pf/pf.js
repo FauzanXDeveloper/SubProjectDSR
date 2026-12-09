@@ -432,7 +432,7 @@ App.computePF = function () {
         existing: r.pfAggregate.existingPF,
         newAmount: r.pfAggregate.newPF,
         total: r.pfAggregate.totalPF,
-        netIncome: computed.netIncome
+        grossIncome: computed.grossIncome
       });
   };
 

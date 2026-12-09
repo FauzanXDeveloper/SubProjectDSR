@@ -322,7 +322,7 @@ function evaluate(baseCommitment) {
         existing: rc.ccAggregate.existing,
         newAmount: rc.ccAggregate.newAmount,
         total: rc.ccAggregate.total,
-        netIncome: rc.personal.net
+        grossIncome: rc.personal.gross
       });
   }
 
@@ -390,7 +390,7 @@ function evaluate(baseCommitment) {
         existing: hfAggregate.existing,
         newAmount: hfAggregate.newAmount,
         total: hfAggregate.total,
-        netIncome: net
+        grossIncome: computed.grossIncome
       }) +
       R.aggregate({
         title: 'Credit Card Aggregated (Outstanding)',
@@ -398,7 +398,7 @@ function evaluate(baseCommitment) {
         existing: rc.ccAggregate.existing,
         newAmount: rc.ccAggregate.newAmount,
         total: rc.ccAggregate.total,
-        netIncome: net
+        grossIncome: computed.grossIncome
       }) +
       '<div class="result-card">' +
       '<div class="rc-head"><span class="rc-title">' + esc(s.hf.product) + '</span></div>' +
@@ -480,7 +480,7 @@ function evaluate(baseCommitment) {
         existing: pf.pfAggregate.existingPF,
         newAmount: pf.pfAggregate.newPF,
         total: pf.pfAggregate.totalPF,
-        netIncome: net
+        grossIncome: computed.grossIncome
       }) +
       R.aggregate({
         title: 'Credit Card Aggregated (Outstanding)',
@@ -488,7 +488,7 @@ function evaluate(baseCommitment) {
         existing: ccAggregate.existing,
         newAmount: ccAggregate.newAmount,
         total: ccAggregate.total,
-        netIncome: net
+        grossIncome: computed.grossIncome
       });
   }
 
@@ -591,7 +591,7 @@ function evaluate(baseCommitment) {
         existing: ccAggregate.existing,
         newAmount: ccAggregate.newAmount,
         total: ccAggregate.total,
-        netIncome: c.netIncome
+        grossIncome: c.grossIncome
       });
   };
 

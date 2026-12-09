@@ -91,7 +91,8 @@
   function aggregate(options) {
     options = options || {};
     var short = options.short || 'Amount';
-    var netIncome = Number(options.netIncome) || 0;
+    /* Months to clear the aggregate, measured against gross income. */
+    var income = Number(options.grossIncome != null ? options.grossIncome : options.netIncome) || 0;
     var total = Number(options.total) || 0;
 
     return '<div class="result-card">' +
@@ -100,8 +101,8 @@
       tile('Existing ' + short, fmt(options.existing)) +
       tile('New ' + short + ' (this application)', fmt(options.newAmount)) +
       tile(short + ' Aggregated', fmt(total), 'accent') +
-      tile(short + ' Aggregated &#247; Net Income (months)',
-        netIncome > 0 ? (total / netIncome).toFixed(2) + 'x' : '-') +
+      tile(short + ' Aggregated &#247; Gross Income (months)',
+        income > 0 ? (total / income).toFixed(2) + 'x' : '-') +
       '</div></div>';
   }
 
