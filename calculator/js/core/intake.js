@@ -129,10 +129,11 @@
   App.incomeEditMode = false;
 
   /*
-    Salary / payslip mode: every PCB and SOCSO/EIS cell follows the tables on
-    that month's gross (basic + fixed allowance + other income + commission +
-    OT). A figure typed by the user is left alone; clearing the cell puts it
-    back on auto. Imported payslip figures are treated as typed.
+    Salary / payslip mode: the PCB cell follows the table on that month's
+    gross (basic + fixed allowance + other income + commission + OT), while
+    SOCSO/EIS is charged on the basic salary only. A figure typed by the user
+    is left alone; clearing the cell puts it back on auto. Imported payslip
+    figures are treated as typed.
   */
   App.syncManualPcb = function () {
     var s = App.state;
@@ -149,7 +150,8 @@
         m.pcbAuto = true;
       }
       if (m.socsoAuto !== false) {
-        var soc = E.socsoEmployee ? E.socsoEmployee(gross) : 0;
+        /* SOCSO/EIS is charged on the basic salary only. */
+        var soc = E.socsoEmployee ? E.socsoEmployee(num(m.basic)) : 0;
         m.socso = soc > 0 ? String(Math.round(soc * 100) / 100) : '';
         m.socsoAuto = true;
       }
@@ -1338,7 +1340,7 @@ App.renderCCRIS = function () {
     var months = App.state.income.manualMonths;
     var head = '<tr><th>Month</th>' + MONTH_COLS.map(function (c) {
       if (c[0] === 'socso') {
-        return '<th title="PERKESO on basic + fixed allowance + other income + commission + OT, capped at RM6,000">' + c[1] + '</th>';
+        return '<th title="PERKESO on the Basic Income only, capped at RM6,000">' + c[1] + '</th>';
       }
       if (c[0] === 'pcb') {
         return '<th title="LHDN PCB table on basic + fixed allowance + other income + commission + OT">' + c[1] + '</th>';
