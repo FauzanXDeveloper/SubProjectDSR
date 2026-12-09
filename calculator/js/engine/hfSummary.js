@@ -50,8 +50,7 @@
       term1 = hfTerm(hoa.t1 || {});
       var t2src = hoa.t2 || {}, t1src = hoa.t1 || {};
       term2 = hfTerm({
-        /* Hand cash rides on top of the Term 2 financing amount. */
-        financing: num(t2src.financing) + num(t2src.handCash),
+        financing: num(t2src.financing),
         tenureYears: t2src.tenureYears,
         sbrPct: t1src.sbrPct, spreadPct: t2src.spreadPct
       });

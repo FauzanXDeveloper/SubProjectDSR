@@ -830,7 +830,10 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   .rep-quote .rep-dl-item dd { font-size: 10.5px; }
 
   /* sections: flat, no boxes */
-  /* BBA quotation sheet */
+  /* BBA quotation page toolbar */
+.bba-tools { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 12px; }
+
+/* BBA quotation sheet */
   .rep-sheet { width: 100%; border-collapse: collapse; font-size: 9.5px; margin-top: 2mm; }
   .rep-sheet th, .rep-sheet td { border: 1px solid #555555; padding: 6px 8px; vertical-align: middle; font-size: 10px; }
   .rep-sheet thead th {

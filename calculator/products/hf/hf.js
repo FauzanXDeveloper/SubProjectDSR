@@ -823,17 +823,6 @@ function hfJointCCRISRows(a, k) {
     return total;
   }
 
-  /* Hand cash tops the two terms up to the property value. */
-  function hoaAutoHandCash(ho) {
-    var pv = num(ho && ho.propertyValue);
-    if (!(pv > 0)) return 0;
-    var t1 = (ho && ho.t1) || {};
-    var t1Total = num(t1.financing) + num(t1.renovation) + num(t1.mrtt) +
-      num(t1.valuation) + num(t1.legal);
-    var t2Fin = num(ho && ho.t2 && ho.t2.financing);
-    var gap = pv - (t1Total + t2Fin);
-    return gap > 0 ? Math.round(gap * 100) / 100 : 0;
-  }
 
   /* ---------------- hf form ---------------- */
 App.renderHF = function () {
@@ -853,13 +842,10 @@ App.renderHF = function () {
         if (ho.t2.financingAuto !== false) {
           ho.t2.financing = String(hoaBtOutstanding());
         }
-        if (ho.t2.handCashAuto !== false) {
-          ho.t2.handCash = String(hoaAutoHandCash(ho));
-        }
       }
       var termGrid = function (t, p, coreOnly) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
-          (coreOnly ? field('Hand Cash', p + '-hand', t.handCash) :
+          (coreOnly ? '' :
             field('Renovation + Education', p + '-ren', t.renovation) +
             field('MRTT Contribution', p + '-mrtt', t.mrtt) +
             field('Valuation Cost', p + '-val', t.valuation) +
@@ -908,7 +894,6 @@ App.renderHF = function () {
         bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-ren', p[1], 'renovation');
         bindNum(p[0] + '-mrtt', p[1], 'mrtt');
         bindNum(p[0] + '-val', p[1], 'valuation'); bindNum(p[0] + '-legal', p[1], 'legal');
-        bindNum(p[0] + '-hand', p[1], 'handCash');
         bindTenureSelect(p[0] + '-tenure', p[1], 'tenureYears'); bindNum(p[0] + '-sbr', p[1], 'sbrPct');
         bindNum(p[0] + '-spread', p[1], 'spreadPct');
       });
@@ -921,15 +906,6 @@ App.renderHF = function () {
         hoa2Fin.oninput = function () {
           App.state.hf.hoa.t2.financingAuto = String(this.value).trim() === '';
           if (hoa2FinPrev) hoa2FinPrev.call(this);
-        };
-      }
-      var hoa2Hand = el('hoa2-hand');
-      if (hoa2Hand) {
-        hoa2Hand.title = 'Auto: property value less Term 1 and Term 2 financing. Type your own figure to override, clear it to go back to auto.';
-        var hoa2HandPrev = hoa2Hand.oninput;
-        hoa2Hand.oninput = function () {
-          App.state.hf.hoa.t2.handCashAuto = String(this.value).trim() === '';
-          if (hoa2HandPrev) hoa2HandPrev.call(this);
         };
       }
       /* Term 2 shares term 1's SBR - only the spread differs. */
@@ -958,9 +934,6 @@ App.computeHF = function () {
       if (h.hoa.t2.financingAuto !== false) {
         h.hoa.t2.financing = String(hoaBtOutstanding());
       }
-      if (h.hoa.t2.handCashAuto !== false) {
-        h.hoa.t2.handCash = String(hoaAutoHandCash(h.hoa));
-      }
     }
 
     return E.computeHFSummary({
@@ -979,7 +952,7 @@ App.computeHF = function () {
     var ceiling = ceilingPct / 100;
 
     function term(t) {
-      var financing = num(t.financing) + num(t.handCash);
+      var financing = num(t.financing);
       var renovation = num(t.renovation);
       var mrtt = num(t.mrtt), valuation = num(t.valuation), legal = num(t.legal);
       var fec = valuation + legal;
@@ -1004,7 +977,7 @@ App.computeHF = function () {
     var a = term(hoa.t1);
     /* One SBR for both terms; only the spread differs. Term 2 has no fees. */
     var b = term({
-      financing: hoa.t2.financing, handCash: hoa.t2.handCash,
+      financing: hoa.t2.financing,
       renovation: 0, mrtt: 0, valuation: 0, legal: 0,
       tenureYears: hoa.t2.tenureYears, sbrPct: hoa.t1.sbrPct, spreadPct: hoa.t2.spreadPct
     });
@@ -1286,11 +1259,6 @@ App.computeHF = function () {
       if (fin2 && (document.activeElement !== fin2 ||
           String(fin2.value).trim() === '')) {
         fin2.value = App.fmtInput(App.state.hf.hoa.t2.financing, 'money');
-      }
-      var hand2 = el('hoa2-hand');
-      if (hand2 && (document.activeElement !== hand2 ||
-          String(hand2.value).trim() === '')) {
-        hand2.value = App.fmtInput(App.state.hf.hoa.t2.handCash, 'money');
       }
     }
     var s = App.state;
@@ -1686,9 +1654,21 @@ App.computeHF = function () {
     var host = el(panelId);
     if (!host) return;
     if (App.mode !== mode) { host.innerHTML = ''; return; }
-    host.innerHTML = cardShell('card-' + mode, title, '<div id="bba-host"></div>');
+    host.innerHTML = cardShell('card-' + mode, title,
+      '<div class="bba-tools no-print">' +
+      '<button class="btn small secondary" id="bba-export-json" type="button">Export JSON</button>' +
+      '<button class="btn small secondary" id="bba-import-json" type="button">Import JSON</button>' +
+      '</div><div id="bba-host"></div>');
     App.bbaTab = tab;
     renderHFPricingTab(el('bba-host'), tab);
+
+    var exportBtn = el('bba-export-json');
+    if (exportBtn) exportBtn.onclick = function () { App.exportCase(); };
+    var importBtn = el('bba-import-json');
+    if (importBtn) importBtn.onclick = function () {
+      var fileInput = el('import-file');
+      if (fileInput) fileInput.click();
+    };
   }
 
   App.renderBBAHomeOne = function () {

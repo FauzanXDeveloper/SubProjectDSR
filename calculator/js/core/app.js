@@ -264,6 +264,64 @@ function getModeFileSuffix(mode) {
     }, 1000);
   };
 
+  function caseNum(v) {
+    var n = parseFloat(String(v == null ? '' : v).replace(/[,\s%]/g, ''));
+    return isFinite(n) ? n : 0;
+  }
+
+  /*
+    A BBA quotation is saved on its own (no CCRIS / income yet). When it is
+    imported, copy the quoted financing into the Home Financing product so
+    that once the intake is completed the HF/DSR page is already filled in.
+  */
+  function prefillHfFromBba(mode) {
+    var m = String(mode || '');
+    if (m.indexOf('bba-') !== 0) return;
+
+    var s = CalculatorApp.state;
+    var hp = s.hfPricing, h = s.hf;
+    if (!hp || !h) return;
+
+    if (m === 'bba-homeone') {
+      var src = hp.homeOne || {};
+      var t1src = src.t1 || {}, t2src = src.t2 || {};
+      if (caseNum(h.hoa.propertyValue) || caseNum(h.hoa.t1.financing) ||
+          caseNum(h.hoa.t2.financing)) return;
+
+      h.product = 'HOME ONE ACCOUNT';
+      h.hoa.propertyValue = src.propertyValue || '';
+      if (caseNum(src.ceilingPct)) h.hoa.ceilingPct = src.ceilingPct;
+      h.hoa.t1.financing = t1src.financing || '';
+      h.hoa.t1.renovation = t1src.renovation || '';
+      h.hoa.t1.mrtt = t1src.mrtt || '';
+      h.hoa.t1.valuation = t1src.valuation || '';
+      h.hoa.t1.legal = t1src.legal || '';
+      h.hoa.t1.tenureYears = t1src.tenureYears || '';
+      h.hoa.t1.spreadPct = t1src.spreadPct || '';
+      h.hoa.t1.sbrPct = src.sbrPct || h.hoa.t1.sbrPct;
+      h.hoa.t2.financing = t2src.financing || '';
+      h.hoa.t2.financingAuto = false;
+      h.hoa.t2.tenureYears = t2src.tenureYears || '';
+      h.hoa.t2.spreadPct = t2src.spreadPct || '';
+      h.hoa.t2.sbrPct = src.sbrPct || h.hoa.t2.sbrPct;
+      return;
+    }
+
+    var src2 = m === 'bba-puc' ? hp.puc : hp.structured;
+    if (!src2) return;
+    if (caseNum(h.propertyValue) || caseNum(h.financing)) return;
+
+    h.product = 'HOME FINANCING';
+    h.propertyValue = src2.propertyValue || '';
+    h.financing = src2.financing || '';
+    h.mrtt = src2.mrtt || '';
+    h.valuation = src2.valuation || '';
+    h.legal = src2.legal || '';
+    h.tenureYears = src2.tenureYears || '';
+    h.sbrPct = src2.basePct || h.sbrPct;
+    h.spreadPct = src2.spreadPct || '';
+  }
+
   function resetEditModes() {
     CalculatorApp.incomeEditMode = false;
     CalculatorApp.ccrisEditIdx = null;
@@ -307,6 +365,7 @@ function getModeFileSuffix(mode) {
     function applyCaseFile() {
       resetEditModes();
       CalculatorApp.importJSON(parsedCaseFile.state);
+      prefillHfFromBba(parsedCaseFile.mode);
 
       var modeExists = CalculatorApp.modes.some(function (mode) {
         return mode.key === parsedCaseFile.mode;
