@@ -291,6 +291,12 @@
     put('maritalStatus', field(applicant, /^Marital Status\s*:?/i));
     put('nationality', field(applicant, /^Nationality\s*:?/i));
 
+    /* Section 1.1 - spouse. An empty occupation means the spouse is not working. */
+    var spouse = section(rows,
+      /APPLICANT'?S SPOUSE INFORMATION/i,
+      /^\s*2\.\s*|APPLICANT'?S HOME ADDRESS/i);
+    put('spouseOccupation', field(spouse, /^Occupation\s*:?/i));
+
     /* Section 4 - current employment (source of the three policy fields) */
     put('employmentStatus', field(employment, /^Employment Status\s*:?/i));
     put('employmentType', field(employment, /^Type of Employment\s*:?/i));
@@ -336,6 +342,12 @@
     Object.keys(f).forEach(function (key) {
       if (f[key] === null || f[key] === '') result.found[key] = false;
     });
+
+    /* Married with no spouse occupation on the form = spouse not working. */
+    if (/married|kahwin/i.test(String(f.maritalStatus || ''))) {
+      f.spouseWorking = isBlankValue(f.spouseOccupation) ? 'NO' : 'YES';
+      result.found.spouseWorking = true;
+    }
 
     if (!f.name) result.warnings.push('Name not found.');
     if (!f.ic) result.warnings.push('IC number not found.');
