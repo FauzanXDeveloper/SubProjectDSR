@@ -124,8 +124,30 @@
   App.ccrisEditSnapshot = null;
   App.incomeEditMode = false;
 
+  /*
+    Salary / payslip mode: every PCB cell follows the table on that month's
+    gross until the user types their own figure in it (then it is left alone,
+    and clearing the cell puts it back on auto). Imported payslip PCB is
+    treated as typed, so it is never overwritten.
+  */
+  App.syncManualPcb = function () {
+    var s = App.state;
+    if (!s || s.customer.type === 'BIZMAN') return;
+    var prof = App.pcbProfile ? App.pcbProfile() : null;
+    if (!prof || !prof.maritalStatus || !E.pcb) return;
+    (s.income.manualMonths || []).forEach(function (m) {
+      if (!m || m.pcbAuto === false) return;
+      var gross = num(m.basic) + num(m.fixedAllowance) + num(m.other) +
+        num(m.commission) + num(m.ot);
+      var v = E.pcb.lookup(gross, prof.maritalStatus, prof.spouseWorking, prof.dependants);
+      m.pcb = v > 0 ? String(Math.round(v * 100) / 100) : '';
+      m.pcbAuto = true;
+    });
+  };
+
   App.computeShared = function () {
     var s = App.state;
+    App.syncManualPcb();
     var age = E.calculateAgeFromIC(s.customer.ic);
 
     var income;
@@ -355,19 +377,18 @@ App.renderCustomer = function () {
     return out;
   };
 
+  /*
+    The monthly repayment is always derived (the cell is locked):
+      - a settlement linked to a CCRIS facility carries that facility's
+        commitment, exactly as it appears in the CCRIS table;
+      - a balance transfer, or a manual settlement, is 5% of the amount.
+  */
   App.btRepaymentOf = function (bt, variant) {
     if (!bt) return 0;
-    /* A repayment the user typed always wins. */
-    if (bt.repaymentAuto === false) return num(bt.repayment);
-    if (num(bt.repayment) && bt.type !== 'BT') return num(bt.repayment);
-    if (bt.type === 'BT') {
-      var o = Math.abs(num(bt.outstanding));
-      if (variant === 'HF') return o * (E.CONFIG.ccris.btRatePct / 100);
-      return E.btRepayment(o);
-    }
-    /* Manual settlement with no typed instalment falls back to the 5%
-       estimate, exactly like a balance transfer. */
-    return num(bt.repayment) || E.btRepayment(bt.outstanding);
+    if (bt.type !== 'BT' && bt.link && num(bt.repayment)) return num(bt.repayment);
+    var o = Math.abs(num(bt.outstanding));
+    if (variant === 'HF') return o * (E.CONFIG.ccris.btRatePct / 100);
+    return E.btRepayment(o);
   };
 
   App.cardOverrideFor = function (outstanding) {
@@ -422,12 +443,10 @@ App.renderCustomer = function () {
       mirrored: null };
     bt.outstanding = row.outstanding;
     bt.type = String(row.facility || '').toUpperCase().trim() === 'CRDTCARD' ? 'BT' : 'SETTLE';
-    if (bt.type !== 'BT' && (bt.repayment == null || String(bt.repayment).trim() === '')) {
+    if (bt.type !== 'BT') {
       bt.repayment = String(Math.round(
         E.lineCommitment(row, cardType, variant).commitment * 100) / 100);
-      bt.repaymentAuto = false;
     }
-    bt.repaymentAuto = false;
   };
 
   App.fixBtLinksOnDelete = function (btList, delIdx) {
@@ -768,16 +787,13 @@ App.renderCCRIS = function () {
     var btRows = (s.bt || []).map(function (r, i) {
 
       var linked = App.btLinkResolve(s.ccris, r) >= 0;
-      var repNow = App.btRepaymentOf(r);
-      var repShown = repNow ? Math.round(repNow * 100) / 100 : '';
       return '<tr data-bti="' + i + '">' +
         '<td class="editable">' + selectHtml(['BT', 'SETTLE'], r.type).replace('<select', '<select data-btf="type"')
           .replace('>BT<', '>CC Balance Transfer<').replace('>SETTLE<', '>Facility Settlement<') + '</td>' +
         '<td class="editable">' + App.btLinkSelectHtml(s.ccris, s.bt, i) +
         '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" placeholder="Manual amount"' +
         ' value="' + esc(r.outstanding) + '"' + (linked ? ' disabled' : '') + '></td>' +
-        '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
-        ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>' +
+        '<td class="readonly" id="bt-rep-' + i + '">' + esc(amt(App.btRepaymentOf(r))) + '</td>' +
         '<td><button class="row-del" data-btdel="' + i + '">&times;</button></td></tr>';
     }).join('');
 
@@ -845,8 +861,7 @@ App.renderCCRIS = function () {
       App.state.ccris.push(newCCRISRow()); App.renderCCRIS(); App.refreshOutputs();
     };
     el('btn-add-bt').onclick = function () {
-      App.state.bt.push({ type: 'BT', outstanding: '', repayment: '',
-        repaymentAuto: true, link: null });
+      App.state.bt.push({ type: 'BT', outstanding: '', repayment: '', link: null });
       App.renderCCRIS(); App.refreshOutputs();
     };
 
@@ -951,20 +966,6 @@ App.renderCCRIS = function () {
       var b = App.state.bt[i];
       b[f] = ev.target.value;
 
-      if (f === 'repayment') {
-        /* A typed repayment wins; clearing it goes back to the 5% estimate. */
-        b.repaymentAuto = String(ev.target.value).trim() === '';
-      }
-
-      /* The monthly repayment follows the amount typed (5%), for both a
-         balance transfer and a facility settlement, until it is overwritten. */
-      if (f === 'outstanding' && !b.link && b.repaymentAuto !== false) {
-        var derived = Math.round(E.btRepayment(ev.target.value) * 100) / 100;
-        b.repayment = derived ? String(derived) : '';
-        var rep = tr.querySelector('input[data-btf="repayment"]');
-        if (rep) rep.value = b.repayment;
-      }
-
       if (f === 'type') {
         var b = App.state.bt[i];
 
@@ -984,26 +985,12 @@ App.renderCCRIS = function () {
           }
         }
 
-        /* Switching type keeps a typed repayment; otherwise re-estimate. */
-        if (!b.link && b.repaymentAuto !== false) {
-          var derivedRep = Math.round(E.btRepayment(b.outstanding) * 100) / 100;
-          b.repayment = derivedRep ? String(derivedRep) : '';
-        }
         App.renderCCRIS();
       }
       App.refreshOutputs();
     });
     if (btBody) btBody.addEventListener('change', function (ev) {
       var tr = ev.target.closest('tr'); if (!tr) return;
-      if (ev.target.dataset.btf === 'repayment') {
-        /* Leaving an empty repayment cell restores the 5% estimate. */
-        var rb = App.state.bt[+tr.dataset.bti];
-        if (rb && rb.repaymentAuto !== false && String(ev.target.value).trim() === '') {
-          var dr = Math.round(E.btRepayment(rb.outstanding) * 100) / 100;
-          ev.target.value = dr ? String(dr) : '';
-        }
-        return;
-      }
       if (ev.target.dataset.btf !== 'link') return;
       App.applyBtLink(App.state.ccris, App.state.bt, +tr.dataset.bti,
         ev.target.value, App.state.customer.cardType);
@@ -1336,17 +1323,8 @@ App.renderCCRIS = function () {
   }
   App.autofillEpfLabels = autofillEpfLabels;
 
-  /* Grey placeholder on an empty PCB cell - the figure the table would use. */
-  function manualPcbHint(m) {
-    var prof = App.pcbProfile ? App.pcbProfile() : null;
-    if (!prof || !prof.maritalStatus || !E.pcb) return '';
-    var gross = num(m.basic) + num(m.fixedAllowance) + num(m.other) +
-      num(m.commission) + num(m.ot);
-    var v = E.pcb.lookup(gross, prof.maritalStatus, prof.spouseWorking, prof.dependants);
-    return v ? String(v) : '';
-  }
-
   function renderManualForm(locked) {
+    App.syncManualPcb();
     var months = App.state.income.manualMonths;
     var head = '<tr><th>Month</th>' + MONTH_COLS.map(function (c) {
       return '<th>' + c[1] + '</th>'; }).join('') + '</tr>';
@@ -1365,13 +1343,10 @@ App.renderCCRIS = function () {
           var listHtml = isText ? '' :
             '<datalist id="' + listId + '">' +
             copyDatalistOptionsHtml(months, i, c[0], 'manual') + '</datalist>';
-          var pcbHint = (c[0] === 'pcb' && !rowLocked &&
-            String(m.pcb == null ? '' : m.pcb).trim() === '') ? manualPcbHint(m) : '';
           var inputHtml = '<input class="' + cls + '" data-mf="' + c[0] + '"' +
             (isText ? '' : ' data-copy-list="' + listId + '"') +
             (isText ? '' : ' type="text" inputmode="decimal" data-fmt="money"') +
             ' autocomplete="off"' + rowDisabled +
-            (pcbHint ? ' placeholder="' + esc(pcbHint) + '"' : '') +
             (rowLocked ? ' title="Imported value - click Edit income to change"' : '') +
             ' value="' + esc(m[c[0]]) + '">';
           if (!isText) {
@@ -1486,6 +1461,9 @@ App.renderCCRIS = function () {
       var tr = ev.target.closest('tr'); if (!tr) return;
       var i = +tr.dataset.mi;
       s.income.manualMonths[i][ev.target.dataset.mf] = ev.target.value;
+      if (ev.target.dataset.mf === 'pcb') {
+        s.income.manualMonths[i].pcbAuto = String(ev.target.value).trim() === '';
+      }
 
       if (s.income.source === 'DOC' && s.income.sourceMode === 'MANUAL' && App.incomeEditMode) {
         s.income.manualMonths[i].edited = true;
@@ -1747,7 +1725,8 @@ App.renderCCRIS = function () {
           fixedAllowanceDesc: '', other: strVal(d.other),
           commission: strVal(d.commission), ot: strVal(d.ot),
           epf: strVal(d.epf), pcb: strVal(d.pcb), socso: strVal(num(d.socso) + num(d.eis)),
-          otherDeduction: strVal(d.otherDeduction), edited: false
+          otherDeduction: strVal(d.otherDeduction), edited: false,
+          pcbAuto: false
         };
 
         months[j].orig = {};
@@ -1846,12 +1825,6 @@ App.renderCCRIS = function () {
         if (oi && oi.value !== String(row.outstanding == null ? '' : row.outstanding)) {
           oi.value = String(row.outstanding == null ? '' : row.outstanding);
         }
-      }
-      var ri = tr && tr.querySelector('input[data-btf="repayment"]');
-      var repWant = App.btRepaymentOf(row);
-      repWant = repWant ? String(Math.round(repWant * 100) / 100) : '';
-      if (ri && document.activeElement !== ri && ri.value !== repWant) {
-        ri.value = repWant;
       }
     });
     var btT = el('bt-total'); if (btT) btT.textContent = amt(c.btTotal);

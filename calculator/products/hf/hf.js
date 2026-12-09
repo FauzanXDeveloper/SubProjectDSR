@@ -115,16 +115,13 @@ function hfJointCCRISRows(a, k) {
     var btRows = (a.bt || []).map(function (r, i) {
 
       var linked = App.btLinkResolve(a.ccris, r) >= 0;
-      var jrepNow = App.btRepaymentOf(r, 'HF');
-      var repShown = jrepNow ? Math.round(jrepNow * 100) / 100 : '';
       return '<tr data-bti="' + i + '">' +
         '<td class="editable">' + hfSelect(['BT', 'SETTLE'], r.type, 'data-btf="type"')
           .replace('>BT<', '>CC Balance Transfer<').replace('>SETTLE<', '>Facility Settlement<') + '</td>' +
         '<td class="editable">' + App.btLinkSelectHtml(a.ccris, a.bt, i) +
         '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" placeholder="Manual amount"' +
         ' value="' + esc(r.outstanding) + '"' + (linked ? ' disabled' : '') + '></td>' +
-        '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
-        ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>' +
+        '<td class="readonly" id="hfj-btrep-' + k + '-' + i + '">' + esc(amt(App.btRepaymentOf(r, 'HF'))) + '</td>' +
         '<td><button class="row-del" data-btdel="' + i + '">&times;</button></td></tr>';
     }).join('');
 
@@ -376,18 +373,6 @@ function hfJointCCRISRows(a, k) {
         var jb = a.bt[+tr.dataset.bti];
         jb[t.dataset.btf] = t.value;
 
-        if (t.dataset.btf === 'repayment') {
-          jb.repaymentAuto = String(t.value).trim() === '';
-        }
-
-        if (t.dataset.btf === 'outstanding' && !jb.link &&
-            jb.repaymentAuto !== false) {
-          var jder = Math.round(E.btRepayment(t.value) * 100) / 100;
-          jb.repayment = jder ? String(jder) : '';
-          var jrep = tr.querySelector('input[data-btf="repayment"]');
-          if (jrep) jrep.value = jb.repayment;
-        }
-
         if (t.dataset.btf === 'type') {
           var b = a.bt[+tr.dataset.bti];
 
@@ -407,10 +392,6 @@ function hfJointCCRISRows(a, k) {
             }
           }
 
-          if (!b.link && b.repaymentAuto !== false) {
-            var jd2 = Math.round(E.btRepayment(b.outstanding) * 100) / 100;
-            b.repayment = jd2 ? String(jd2) : '';
-          }
           rerenderHFJointCCRIS(); return;
         }
         App.refreshOutputs();
@@ -420,14 +401,6 @@ function hfJointCCRISRows(a, k) {
     box.addEventListener('change', function (ev) {
       var t = ev.target;
       var tr = t.closest('tr'); if (!tr || tr.dataset.bti == null) return;
-      if (t.dataset.btf === 'repayment') {
-        var rb = a.bt[+tr.dataset.bti];
-        if (rb && rb.repaymentAuto !== false && String(t.value).trim() === '') {
-          var dr = Math.round(E.btRepayment(rb.outstanding) * 100) / 100;
-          t.value = dr ? String(dr) : '';
-        }
-        return;
-      }
       if (t.dataset.btf !== 'link') return;
       App.applyBtLink(a.ccris, a.bt, +tr.dataset.bti, t.value,
         (App.computeHF() || {}).hfType, 'HF');
@@ -1122,12 +1095,6 @@ App.computeHF = function () {
           if (oi && oi.value !== String(row.outstanding == null ? '' : row.outstanding)) {
             oi.value = String(row.outstanding == null ? '' : row.outstanding);
           }
-        }
-        var ri = trB && trB.querySelector('input[data-btf="repayment"]');
-        var jrepWant = App.btRepaymentOf(row, 'HF');
-        jrepWant = jrepWant ? String(Math.round(jrepWant * 100) / 100) : '';
-        if (ri && document.activeElement !== ri && ri.value !== jrepWant) {
-          ri.value = jrepWant;
         }
       });
       var totals = null;
