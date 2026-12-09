@@ -107,8 +107,12 @@
   /* Tax profile used by the LHDN PCB table. */
   App.pcbProfile = function () {
     var c = (App.state && App.state.customer) || {};
-    return { maritalStatus: c.maritalStatus,
-      spouseWorking: c.spouseWorking, dependants: c.pcbDependants };
+    return {
+      /* Until the tax profile is set the table uses the Bujang column. */
+      maritalStatus: c.maritalStatus || 'SINGLE',
+      spouseWorking: c.spouseWorking,
+      dependants: c.pcbDependants
+    };
   };
 
   App.jointIncomeMismatch = function (a, expName, expIC) {
@@ -1829,6 +1833,19 @@ App.renderCCRIS = function () {
     var btT = el('bt-total'); if (btT) btT.textContent = amt(c.btTotal);
     var btO = el('bt-outstanding-total'); if (btO) btO.textContent = amt(c.btOutstanding);
     var gt = el('grand-total'); if (gt) gt.textContent = amt(c.grandTotal, false);
+
+    /* Salary / payslip mode: show the table PCB in each month as the income
+       is typed (the value is already in the model, this paints it). */
+    if (s.customer.type !== 'BIZMAN' && s.income.normalMode === 'MANUAL') {
+      (s.income.manualMonths || []).forEach(function (m, i) {
+        if (!m || m.pcbAuto === false) return;
+        var inp = document.querySelector(
+          '#income-manual-tbody tr[data-mi="' + i + '"] input[data-mf="pcb"]');
+        if (!inp || document.activeElement === inp) return;
+        var want = m.pcb == null ? '' : String(m.pcb);
+        if (inp.value !== want) inp.value = want;
+      });
+    }
 
     if (s.customer.type !== 'BIZMAN' && s.income.normalMode === 'EPF') {
       (c.income.monthlyIncomes || []).forEach(function (v, i) {
