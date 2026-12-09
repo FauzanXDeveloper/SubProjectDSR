@@ -840,6 +840,16 @@ function hfJointCCRISRows(a, k) {
     }
   }
 
+  /* The settlement table's outstanding total - Term 2 of the Home One
+     Account takes this amount unless the user types their own. */
+  function hoaBtOutstanding() {
+    var total = 0;
+    ((App.state && App.state.bt) || []).forEach(function (r) {
+      total += Math.abs(num(r.outstanding));
+    });
+    return total;
+  }
+
   /* ---------------- hf form ---------------- */
 App.renderHF = function () {
     var h = App.state.hf;
@@ -853,10 +863,14 @@ App.renderHF = function () {
         ho.t2.valuation = '0'; ho.t2.legal = '0';
         ho.t2.sbrPct = ho.t1.sbrPct;
         if (num(ho.t2.tenureYears) > 10) ho.t2.tenureYears = '10';
+        /* Term 2 is funded by the facilities being settled. */
+        if (ho.t2.financingAuto !== false) {
+          ho.t2.financing = String(hoaBtOutstanding());
+        }
       }
       var termGrid = function (t, p, coreOnly) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
-          (coreOnly ? '' :
+          (coreOnly ? field('Hand Cash', p + '-hand', t.handCash) :
             field('Renovation + Education', p + '-ren', t.renovation) +
             field('MRTT Contribution', p + '-mrtt', t.mrtt) +
             field('Valuation Cost', p + '-val', t.valuation) +
@@ -905,9 +919,21 @@ App.renderHF = function () {
         bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-ren', p[1], 'renovation');
         bindNum(p[0] + '-mrtt', p[1], 'mrtt');
         bindNum(p[0] + '-val', p[1], 'valuation'); bindNum(p[0] + '-legal', p[1], 'legal');
+        bindNum(p[0] + '-hand', p[1], 'handCash');
         bindTenureSelect(p[0] + '-tenure', p[1], 'tenureYears'); bindNum(p[0] + '-sbr', p[1], 'sbrPct');
         bindNum(p[0] + '-spread', p[1], 'spreadPct');
       });
+      /* Term 2 financing follows the BT outstanding; typing over it fixes the
+         figure, clearing it goes back to the automatic amount. */
+      var hoa2Fin = el('hoa2-fin');
+      if (hoa2Fin) {
+        hoa2Fin.title = 'Auto: total outstanding in the Balance Transfer / Facilities To Be Settled table. Type your own figure to override, clear it to go back to auto.';
+        var hoa2FinPrev = hoa2Fin.oninput;
+        hoa2Fin.oninput = function () {
+          App.state.hf.hoa.t2.financingAuto = String(this.value).trim() === '';
+          if (hoa2FinPrev) hoa2FinPrev.call(this);
+        };
+      }
       /* Term 2 shares term 1's SBR - only the spread differs. */
       var hoaSbrInput = el('hoa1-sbr');
       if (hoaSbrInput) {
@@ -930,6 +956,11 @@ App.renderHF = function () {
 App.computeHF = function () {
     var s = App.state, h = s.hf;
 
+    if (h.product === 'HOME ONE ACCOUNT' && h.hoa.t2 &&
+        h.hoa.t2.financingAuto !== false) {
+      h.hoa.t2.financing = String(hoaBtOutstanding());
+    }
+
     return E.computeHFSummary({
       applicants: hfApplicants(),
       customerType: s.customer.type,
@@ -946,7 +977,8 @@ App.computeHF = function () {
     var ceiling = ceilingPct / 100;
 
     function term(t) {
-      var financing = num(t.financing), renovation = num(t.renovation);
+      var financing = num(t.financing) + num(t.handCash);
+      var renovation = num(t.renovation);
       var mrtt = num(t.mrtt), valuation = num(t.valuation), legal = num(t.legal);
       var fec = valuation + legal;
       var total = financing + renovation + mrtt + fec;
@@ -970,7 +1002,8 @@ App.computeHF = function () {
     var a = term(hoa.t1);
     /* One SBR for both terms; only the spread differs. Term 2 has no fees. */
     var b = term({
-      financing: hoa.t2.financing, renovation: 0, mrtt: 0, valuation: 0, legal: 0,
+      financing: hoa.t2.financing, handCash: hoa.t2.handCash,
+      renovation: 0, mrtt: 0, valuation: 0, legal: 0,
       tenureYears: hoa.t2.tenureYears, sbrPct: hoa.t1.sbrPct, spreadPct: hoa.t2.spreadPct
     });
     var valuation = a.valuation + b.valuation;
@@ -1251,6 +1284,13 @@ App.computeHF = function () {
       App.state.hf.hoa.t2.legal = '0';
     }
     var r = App.computeHF();
+    if (App.state.hf.product === 'HOME ONE ACCOUNT') {
+      var fin2 = el('hoa2-fin');
+      if (fin2 && (document.activeElement !== fin2 ||
+          String(fin2.value).trim() === '')) {
+        fin2.value = App.fmtInput(App.state.hf.hoa.t2.financing, 'money');
+      }
+    }
     var s = App.state;
 
     App.refreshHFJointBlocks();

@@ -61,7 +61,7 @@
       } else if (label.indexOf('(%)') !== -1) {
         inputKind = 'pct';
       } else if (label.indexOf('(RM') !== -1 ||
-        /financing|property value|mrtt|valuation|legal|stamping|instal+ment|cost|\bamount\b|\bctf\b|credit limit/i.test(label)) {
+        /financing|property value|mrtt|valuation|legal|stamping|instal+ment|cost|renovation|education|hand cash|\bcash\b|\bamount\b|\bctf\b|credit limit/i.test(label)) {
         inputKind = 'money';
       }
     }

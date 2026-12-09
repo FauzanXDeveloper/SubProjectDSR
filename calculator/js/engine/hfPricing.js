@@ -89,7 +89,9 @@
   }
 
   function hfHomeOneTerm(t, property, sbr, ceiling) {
-    var financing = num(t.financing), renovation = num(t.renovation);
+    /* Hand cash is added to the term's financing before the instalment. */
+    var financing = num(t.financing) + num(t.handCash);
+    var renovation = num(t.renovation);
     var mrtt = num(t.mrtt), valuation = num(t.valuation), legal = num(t.legal);
     var tenure = num(t.tenureYears), spread = num(t.spread);
 
@@ -117,8 +119,8 @@
     /* Term 2 carries financing, tenure and spread only. */
     var t2src = i.t2 || {};
     var t2 = hfHomeOneTerm({
-      financing: t2src.financing, tenureYears: t2src.tenureYears,
-      spread: t2src.spread
+      financing: t2src.financing, handCash: t2src.handCash,
+      tenureYears: t2src.tenureYears, spread: t2src.spread
     }, property, sbr, ceiling);
     var totalFin = t1.totalFinancing + t2.totalFinancing;
     var totalFec = t1.fec + t2.fec;
