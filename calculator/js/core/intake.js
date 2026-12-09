@@ -163,7 +163,7 @@
         s.income.epf.epfRatePct, s.income.epf.deductions,
         s.income.epf.deductionsAuto, App.pcbProfile());
     } else {
-      income = E.calcNormalManual(s.income.manualMonths, App.pcbProfile());
+      income = E.calcNormalManual(s.income.manualMonths);
     }
 
     s.customer.cardType = (income.grossIncome || 0) >= E.CONFIG.classBreak ? 'TYPE B' : 'TYPE A';

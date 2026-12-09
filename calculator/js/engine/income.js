@@ -20,7 +20,7 @@
       profile.spouseWorking, profile.dependants);
   }
 
-  function calcNormalManual(months, pcbProfile) {
+  function calcNormalManual(months) {
     var m = months || [];
     var get = function (k) { return m.map(function (r) { return num(r && r[k]); }); };
     var basics = get('basic'), fixed = get('fixedAllowance'), others = get('other');
@@ -49,10 +49,10 @@
 
     var grossIncome = basicRecog + avgFixed + avgOther + average60Comm + avgOT;
 
-    /* Payslip PCB wins; with none keyed the table estimates it from the
-       recognised gross so net income is still after tax. */
-    var tablePcb = (sum(pcbs) > 0) ? null : pcbFromTable(grossIncome, pcbProfile);
-    var avgPCB = tablePcb != null ? tablePcb : avgPCBRaw * ratio;
+    /* PCB is keyed per month (the app fills it from the table on that month's
+       basic + fixed allowance + other income + commission + OT), so the
+       deduction is the average of those cells - never the recognised gross. */
+    var avgPCB = avgPCBRaw * ratio;
     var netIncome = grossIncome - average60EPF - avgPCB - avgSocso - avgOtherDeduction;
 
     return {
