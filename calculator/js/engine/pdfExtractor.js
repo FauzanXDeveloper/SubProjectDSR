@@ -144,6 +144,23 @@
     var nm = all.match(/([A-Za-z][A-Za-z0-9 \/\.@'()\-]+?)\s*-\s*Applicant\b/);
     if (nm) result.name = nm[1].replace(/\s+/g, ' ').trim();
 
+    /* This report has no NRIC. Build a partial IC from the applicant's birth
+       date (YYMMDD-00-0000) so age can be derived; the last six digits are
+       placeholders and are ignored by the identity check. */
+    var applicantSeg = all;
+    var aIdx = all.search(/Applicant\(s\)/i);
+    var gIdx = all.search(/Guarantor\(s\)/i);
+    if (aIdx !== -1) applicantSeg = all.slice(aIdx, gIdx > aIdx ? gIdx : aIdx + 1500);
+    var bm = applicantSeg.match(/\b(\d{2})(\d{2})(\d{4})\b/);
+    if (bm) {
+      var bd = parseInt(bm[1], 10), bmo = parseInt(bm[2], 10), byr = parseInt(bm[3], 10);
+      if (bd >= 1 && bd <= 31 && bmo >= 1 && bmo <= 12 && byr >= 1920 && byr <= 2015) {
+        result.icNumber = String(byr).slice(2) +
+          ('0' + bmo).slice(-2) + ('0' + bd).slice(-2) + '000000';
+        result.icPartial = true;
+      }
+    }
+
     /* The bank portal shifts the columns between reports, so read the header
        positions and classify by the nearest column. */
     var anchors = { no: 55, date: 72, sts: 127, cap: 145, fac: 237, out: 281, lim: 392, col: 528 };

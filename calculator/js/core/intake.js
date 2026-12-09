@@ -19,8 +19,17 @@
     function normIC(v) { return String(v || '').replace(/\D/g, ''); }
     var reasons = [];
     var eIC = normIC(epfIC), xIC = normIC(expIC);
-    if (eIC && xIC && eIC !== xIC) {
-      reasons.push('IC: statement ' + E.formatIC(epfIC) + '  vs  report ' + E.formatIC(expIC));
+    var ePartial = eIC.slice(-6) === '000000';
+    var xPartial = xIC.slice(-6) === '000000';
+    if (eIC && xIC) {
+      if (ePartial || xPartial) {
+        if (eIC.slice(0, 6) !== xIC.slice(0, 6)) {
+          reasons.push('Date of birth: statement ' + E.formatIC(epfIC) +
+            '  vs  report ' + E.formatIC(expIC));
+        }
+      } else if (eIC !== xIC) {
+        reasons.push('IC: statement ' + E.formatIC(epfIC) + '  vs  report ' + E.formatIC(expIC));
+      }
     }
     var eN = normName(epfName), xN = normName(expName);
 
