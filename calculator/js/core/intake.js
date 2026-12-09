@@ -106,8 +106,8 @@
 
   App.jointIncomeMismatch = function (a, expName, expIC) {
     var epf = (a && a.epf) || {};
-    if (!(epf.holderName || epf.holderIC)) return '';
-    return identityMismatch(epf.holderName, epf.holderIC, expName, expIC);
+    if (!(epf.holderName || epf.holderIC)) return null;
+    return identityMatchInfo(epf.holderName, epf.holderIC, expName, expIC);
   };
 
   /* ---------------- shared computed values ---------------- */
@@ -1506,10 +1506,15 @@ App.renderCCRIS = function () {
         if (!epfIC && r.ic) epfIC = r.ic;
       });
 
-      var mismatch = identityMismatch(epfName, epfIC, s.customer.name, s.customer.ic);
+      var identityNote = '';
+      var eInfo = identityMatchInfo(epfName, epfIC, s.customer.name, s.customer.ic);
+      var mismatch = eInfo.ok ? '' : eInfo.reason;
+      if (eInfo.ok && eInfo.note) identityNote = 'EPF statement: ' + eInfo.note;
       if (!mismatch && (s.income.epf.holderName || s.income.epf.holderIC)) {
-        mismatch = identityMismatch(epfName, epfIC,
+        var eInfo2 = identityMatchInfo(epfName, epfIC,
           s.income.epf.holderName, s.income.epf.holderIC);
+        mismatch = eInfo2.ok ? '' : eInfo2.reason;
+        if (eInfo2.ok && eInfo2.note) identityNote = 'EPF statement: ' + eInfo2.note;
       }
       if (mismatch) {
         App.modal.alert(
@@ -1564,7 +1569,8 @@ App.renderCCRIS = function () {
           : 'already-attached months refreshed') + '. Attach another year to extend the timeline.'
           : '. Attach another year to extend the timeline.') +
         ' Switched to EPF Statement mode - review the figures below.' +
-        (otherPDFs.length ? ' Other PDF(s) were not processed in this batch; upload payslips separately.' : ''));
+        (otherPDFs.length ? ' Other PDF(s) were not processed in this batch; upload payslips separately.' : '') +
+        (identityNote ? ' ' + identityNote : ''));
     } catch (e) {
       dzState('dz-income', 'error', 'EPF parsing failed: ' + esc(e.message) + ' - enter the months manually.');
       console.error(e);
@@ -1594,13 +1600,18 @@ App.renderCCRIS = function () {
       }
 
       var identityErrors = [];
+      var identityNotes = [];
       var prevHolder = App.state.income.payslipHolder;
       recognised.forEach(function (p) {
-        var mismatch = identityMismatch(p.data.employeeName, p.data.ic,
+        var pInfo = identityMatchInfo(p.data.employeeName, p.data.ic,
           App.state.customer.name, App.state.customer.ic);
+        var mismatch = pInfo.ok ? '' : pInfo.reason;
+        if (pInfo.ok && pInfo.note) identityNotes.push(p.name + ': ' + pInfo.note);
         if (!mismatch && prevHolder && (prevHolder.name || prevHolder.ic)) {
-          mismatch = identityMismatch(p.data.employeeName, p.data.ic,
+          var pInfo2 = identityMatchInfo(p.data.employeeName, p.data.ic,
             prevHolder.name, prevHolder.ic);
+          mismatch = pInfo2.ok ? '' : pInfo2.reason;
+          if (pInfo2.ok && pInfo2.note) identityNotes.push(p.name + ': ' + pInfo2.note);
         }
         if (mismatch) identityErrors.push(p.name + ': ' + mismatch.replace(/\n/g, '; '));
       });
@@ -1667,6 +1678,7 @@ App.renderCCRIS = function () {
       if (scanned) extras.push(scanned + ' file(s) had no readable text (scanned/unsupported - enter manually)');
       if (imageCount) extras.push(imageCount + ' image/photo file(s) skipped (OCR unavailable in offline file mode)');
       if (recognised.length > 6) extras.push('kept the latest 6 of ' + recognised.length + ' months');
+      identityNotes.forEach(function (n) { extras.push(n); });
       dzState('dz-income', mismatches.length ? 'error' : 'success', 'Read ' + use.length +
         ' payslip(s) into the income grid. Figures are editable; review them before deciding.' +
         (extras.length ? ' Note: ' + extras.join('; ') + '.' : ''));

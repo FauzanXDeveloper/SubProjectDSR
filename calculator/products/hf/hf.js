@@ -613,12 +613,16 @@ function hfJointCCRISRows(a, k) {
         return;
       }
 
-      var errors = [];
+      var errors = [], notes = [];
       recognised.forEach(function (p) {
-        var mismatch = App.identityMismatch(p.data.employeeName, p.data.ic, a.name, a.ic);
+        var pInfo = App.identityMatchInfo(p.data.employeeName, p.data.ic, a.name, a.ic);
+        var mismatch = pInfo.ok ? '' : pInfo.reason;
+        if (pInfo.ok && pInfo.note) notes.push(p.name + ': ' + pInfo.note);
         if (!mismatch && a.epf && (a.epf.holderName || a.epf.holderIC)) {
-          mismatch = App.identityMismatch(p.data.employeeName, p.data.ic,
+          var pInfo2 = App.identityMatchInfo(p.data.employeeName, p.data.ic,
             a.epf.holderName, a.epf.holderIC);
+          mismatch = pInfo2.ok ? '' : pInfo2.reason;
+          if (pInfo2.ok && pInfo2.note) notes.push(p.name + ': ' + pInfo2.note);
         }
         if (mismatch) errors.push(p.name + ': ' + mismatch.replace(/\n/g, '; '));
       });
@@ -661,7 +665,8 @@ function hfJointCCRISRows(a, k) {
       var scanned = parsed.length - recognised.length;
       App.dzState('dz-hfjinc-' + k, 'success',
         'Read ' + use.length + ' payslip(s) into Joint Applicant ' + k + "'s income grid." +
-        (scanned ? ' ' + scanned + ' file(s) had no readable text.' : ''));
+        (scanned ? ' ' + scanned + ' file(s) had no readable text.' : '') +
+        (notes.length ? ' ' + notes.join(' ') : ''));
     } catch (error) {
       App.dzState('dz-hfjinc-' + k, 'error', 'Payslip parsing failed: ' + esc(error.message) +
         ' - enter the months manually.');
@@ -685,9 +690,14 @@ function hfJointCCRISRows(a, k) {
         if (!epfIC && r.ic) epfIC = r.ic;
       });
 
-      var mismatch = App.identityMismatch(epfName, epfIC, a.name, a.ic);
+      var identityNote = '';
+      var jInfo = App.identityMatchInfo(epfName, epfIC, a.name, a.ic);
+      var mismatch = jInfo.ok ? '' : jInfo.reason;
+      if (jInfo.ok && jInfo.note) identityNote = 'EPF statement: ' + jInfo.note;
       if (!mismatch && (a.epf.holderName || a.epf.holderIC)) {
-        mismatch = App.identityMismatch(epfName, epfIC, a.epf.holderName, a.epf.holderIC);
+        var jInfo2 = App.identityMatchInfo(epfName, epfIC, a.epf.holderName, a.epf.holderIC);
+        mismatch = jInfo2.ok ? '' : jInfo2.reason;
+        if (jInfo2.ok && jInfo2.note) identityNote = 'EPF statement: ' + jInfo2.note;
       }
       if (mismatch) {
         App.modal.alert(mismatch + '\n\nNothing was loaded. Attach the EPF/KWSP statement ' +
@@ -729,7 +739,8 @@ function hfJointCCRISRows(a, k) {
         months[0].label + ' to ' + months[months.length - 1].label + ')' +
         (prior.length ? ' - ' + (added > 0 ? added + ' new month' + (added === 1 ? '' : 's') +
           ' merged with the ' + prior.length + ' already attached' : 'already-attached months refreshed') : '') +
-        '. Attach another year to extend the timeline.');
+        '. Attach another year to extend the timeline.' +
+        (identityNote ? ' ' + identityNote : ''));
     } catch (e) {
       App.dzState('dz-hfjinc-' + k, 'error', 'EPF parsing failed: ' + esc(e.message) + ' - enter the months manually.');
       console.error(e);
@@ -744,8 +755,9 @@ function hfJointCCRISRows(a, k) {
     try {
       var res = await E.extractFromExperian(file);
 
-      var preMismatch = App.jointIncomeMismatch
-        ? App.jointIncomeMismatch(a, res.name, res.icNumber) : '';
+      var preInfo = App.jointIncomeMismatch
+        ? App.jointIncomeMismatch(a, res.name, res.icNumber) : null;
+      var preMismatch = preInfo && !preInfo.ok ? preInfo.reason : '';
       if (preMismatch) {
         App.modal.alert(
           'The EPF statement already attached for Joint Applicant ' + k +
@@ -766,7 +778,11 @@ function hfJointCCRISRows(a, k) {
 
       App.relinkBtList(a.ccris, a.bt);
       rerenderHFJointCCRIS();
-      App.dzState('dz-hfj-' + k, '', '');
+      if (preInfo && preInfo.ok && preInfo.note) {
+        App.dzState('dz-hfj-' + k, 'success', 'EPF statement: ' + preInfo.note);
+      } else {
+        App.dzState('dz-hfj-' + k, '', '');
+      }
     } catch (e) {
       App.dzState('dz-hfj-' + k, 'error', 'Extraction failed: ' + esc(e.message) +
         ' - you can still key in the CCRIS rows manually.');
