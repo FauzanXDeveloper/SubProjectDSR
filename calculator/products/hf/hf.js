@@ -23,11 +23,13 @@
   }
 
   /* ---------------- HF tenure dropdown (1-35 years) ---------------- */
-  function hfTenureOptions(value) {
+  function hfTenureOptions(value, max) {
+    var maxYears = num(max) || 35;
     var selectedYears = num(value);
+    if (selectedYears > maxYears) selectedYears = maxYears;
     var yearList = [];
 
-    for (var year = 1; year <= 35; year++) {
+    for (var year = 1; year <= maxYears; year++) {
       yearList.push(year);
     }
 
@@ -44,10 +46,10 @@
     }).join('');
   }
 
-  function hfTenureField(label, inputId, value) {
+  function hfTenureField(label, inputId, value, maxYears) {
     return '<div class="field"><label>' + label + '</label>' +
       '<select class="editable" id="' + inputId + '">' +
-      hfTenureOptions(value) + '</select></div>';
+      hfTenureOptions(value, maxYears) + '</select></div>';
   }
 
   function bindTenureSelect(inputId, targetObject, propertyName) {
@@ -784,6 +786,7 @@ App.renderHF = function () {
         ho.t2.renovation = '0'; ho.t2.mrtt = '0';
         ho.t2.valuation = '0'; ho.t2.legal = '0';
         ho.t2.sbrPct = ho.t1.sbrPct;
+        if (num(ho.t2.tenureYears) > 10) ho.t2.tenureYears = '10';
       }
       var termGrid = function (t, p, coreOnly) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
@@ -792,7 +795,8 @@ App.renderHF = function () {
             field('MRTT Contribution', p + '-mrtt', t.mrtt) +
             field('Valuation Cost', p + '-val', t.valuation) +
             field('Legal &amp; Stamping Cost', p + '-legal', t.legal)) +
-          hfTenureField('Financing Tenure (Years)', p + '-tenure', t.tenureYears) +
+          hfTenureField('Financing Tenure (Years)', p + '-tenure', t.tenureYears,
+            coreOnly ? 10 : undefined) +
           (coreOnly ? '' : field('SBR (%)', p + '-sbr', t.sbrPct, { step: '0.01' })) +
           field('Spread on SBR (%)', p + '-spread', t.spreadPct, { step: '0.01' });
       };
@@ -1396,6 +1400,7 @@ App.computeHF = function () {
       if (ho.t2) {
         ho.t2.renovation = '0'; ho.t2.mrtt = '0';
         ho.t2.valuation = '0'; ho.t2.legal = '0';
+        if (num(ho.t2.tenureYears) > 10) ho.t2.tenureYears = '10';
       }
       function hoTermInputs(t, p, coreOnly) {
         return field('Original Financing Amount', p + '-fin', t.financing) +
@@ -1404,7 +1409,8 @@ App.computeHF = function () {
             field('MRTT Contribution', p + '-mrtt', t.mrtt) +
             field('Valuation Cost', p + '-val', t.valuation) +
             field('Legal &amp; Stamping', p + '-legal', t.legal)) +
-          hfTenureField('Financing Tenure (Years)', p + '-tenure', t.tenureYears) +
+          hfTenureField('Financing Tenure (Years)', p + '-tenure', t.tenureYears,
+            coreOnly ? 10 : undefined) +
           field('Spread on SBR (%)', p + '-spread', t.spreadPct, { step: '0.01' });
       }
       html += '<div class="grid c3">' +
