@@ -26,9 +26,10 @@
     var col = String(row.collateral || '').toUpperCase().trim();
     if (!Object.prototype.hasOwnProperty.call(UNSECURED_FACILITIES, f)) return false;
     /* A credit card is unsecured whatever the collateral field says; manually
-       added rows often leave that field blank. */
+       added rows and some CCRIS prints leave that field blank, which for an
+       unsecured facility code means clean. */
     if (f === 'CRDTCARD') return true;
-    return col === 'CLEAN';
+    return col === '' || col === 'CLEAN';
   }
 
   function isBtEligibleLine(row) {

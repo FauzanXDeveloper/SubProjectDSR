@@ -112,8 +112,179 @@
     var rows = await getTextRows(file);
     assertHasText(rows, 'credit report');
 
+    if (looksLikeCrisDetailed(rows)) return parseCrisDetailedRows(rows);
     if (looksLikeBankCCRIS(rows)) return parseBankCCRISRows(rows);
     return parseExperianRows(rows);
+  }
+
+
+  /* ---------------- CRIS "Detailed report" (bank portal) ---------------- */
+
+  /*
+    Layout: No. | Date | STS | Capacity | Lender Type | MY/FGN | Facility |
+    Total O/standing Balance | Balance Updated Date | Limit/Instalment |
+    Repayment term | Col type | Conduct ... | LGL STS | Status date.
+    The limit sits on the record's first line, the instalment on a later line.
+  */
+  function looksLikeCrisDetailed(rows) {
+    var t = rows.map(function (r) { return r.text || ''; }).join('\n');
+    return /CCRIS Reports/i.test(t) && /Detailed report/i.test(t) &&
+      /O\/standing/i.test(t) && /Conduct of account/i.test(t);
+  }
+
+  function parseCrisDetailedRows(rows) {
+    var result = {
+      iScore: null, name: '', icNumber: '', reportDate: '',
+      records: [], nlciRecords: [], debug: []
+    };
+
+    var all = rows.map(function (r) { return r.text || ''; }).join('\n');
+    var md = all.match(/Report Date:\s*(\d{2}\/\d{2}\/\d{4})/i);
+    if (md) result.reportDate = md[1];
+    var nm = all.match(/([A-Za-z][A-Za-z0-9 \/\.@'()\-]+?)\s*-\s*Applicant\b/);
+    if (nm) result.name = nm[1].replace(/\s+/g, ' ').trim();
+
+    /* The bank portal shifts the columns between reports, so read the header
+       positions and classify by the nearest column. */
+    var anchors = { no: 55, date: 72, sts: 127, cap: 145, fac: 237, out: 281, lim: 392, col: 528 };
+    rows.forEach(function (row) {
+      var items = row.items || [];
+      if (!items.some(function (it) { return /O\/standing/i.test(it.str); }) ||
+          !items.some(function (it) { return /^Limit/i.test(it.str); })) return;
+      items.forEach(function (it) {
+        var s = String(it.str).toLowerCase();
+        if (/^no\.?$/.test(s) && anchors.noSet !== true) { anchors.no = it.x; anchors.noSet = true; }
+        else if (s === 'date' && anchors.dateSet !== true) { anchors.date = it.x; anchors.dateSet = true; }
+        else if (s === 'sts' && anchors.stsSet !== true) { anchors.sts = it.x; anchors.stsSet = true; }
+        else if (s === 'capacity' && anchors.capSet !== true) { anchors.cap = it.x; anchors.capSet = true; }
+        else if (s === 'facility' && anchors.facSet !== true) { anchors.fac = it.x; anchors.facSet = true; }
+        else if (/^o\/standing/.test(s) && anchors.outSet !== true) { anchors.out = it.x; anchors.outSet = true; }
+        else if (/^limit/.test(s) && anchors.limSet !== true) { anchors.lim = it.x; anchors.limSet = true; }
+        else if (s === 'col' && anchors.colSet !== true) { anchors.col = it.x; anchors.colSet = true; }
+      });
+    });
+
+    function isMoney(s) { return /^[\d,]+\.\d{2}$/.test(String(s).replace(/\s/g, '')); }
+    function money(s) { return parseMoney(String(s).replace(/,/g, '')) || 0; }
+    function near(x, anchor, tol) { return Math.abs(x - anchor) <= tol; }
+    var NOT_FACILITY = { OWN: 1, JOINT: 1, SOLE: 1, GUARANTOR: 1, DIRECTOR: 1, MTH: 1, MONTH: 1, YRS: 1, YEAR: 1, O: 1, P: 1, M: 1, F: 1, CB: 1, OTH: 1, CLEAN: 1 };
+
+    var recs = [], cur = null, inTable = false, stopped = false;
+
+    rows.forEach(function (row) {
+      var text = row.text || '';
+      if (/Application for Credit/i.test(text)) { stopped = true; return; }
+      if (stopped) return;
+      if (/^Outstanding Credit/i.test(text)) { inTable = true; return; }
+      if (!inTable) return;
+      if (/^Special Attention Account/i.test(text)) return;
+
+      var items = row.items || [];
+      var first = items[0];
+      var rowDate = items.filter(function (it) {
+        return it.x >= anchors.date - 6 && it.x < anchors.sts - 4;
+      }).sort(function (a, b) { return a.x - b.x; })
+        .map(function (it) { return it.str; }).join('').replace(/\s/g, '');
+      var starts = first && first.x < anchors.no + 12 && /^\d{1,3}$/.test(first.str) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(rowDate);
+      if (starts) {
+        cur = { items: [] };
+        recs.push(cur);
+      }
+      if (!cur) return;
+      items.forEach(function (it) {
+        cur.items.push({ x: it.x, y: row.y, page: row.page, str: it.str });
+      });
+    });
+
+    var seq = 0;
+    recs.forEach(function (rec) {
+      var groups = [];
+      rec.items.forEach(function (it) {
+        var g = null;
+        for (var i = 0; i < groups.length; i++) {
+          if (groups[i].page === it.page && Math.abs(groups[i].y - it.y) <= 5) { g = groups[i]; break; }
+        }
+        if (!g) { g = { page: it.page, y: it.y, items: [] }; groups.push(g); }
+        g.items.push(it);
+      });
+      groups.sort(function (a, b) { return a.page - b.page || b.y - a.y; });
+      if (!groups.length) return;
+
+      var head = groups[0];
+      var dateStr = head.items.filter(function (it) {
+        return it.x >= anchors.date - 6 && it.x < anchors.sts - 4;
+      }).sort(function (a, b) { return a.x - b.x; })
+        .map(function (it) { return it.str; }).join('').replace(/\s/g, '');
+      var dp = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      var date = dp ? (dp[3] + '/' + dp[2] + '/' + dp[1]) : '';
+
+      var capItem = head.items.filter(function (it) {
+        return /^(OWN|JOINT|SOLE)$/i.test(it.str) && near(it.x, anchors.cap, 30);
+      })[0];
+      /* The collateral code can sit on the header line or on the facility line. */
+      var colItem = null;
+      for (var cg = 0; cg < groups.length && !colItem; cg++) {
+        colItem = groups[cg].items.filter(function (it) {
+          return /^\d{2}$/.test(it.str) && near(it.x, anchors.col, 26);
+        })[0];
+      }
+      var col = colItem ? String(colItem.str).trim() : '';
+
+      var headLimit = head.items.filter(function (it) {
+        return isMoney(it.str) && near(it.x, anchors.lim, 55);
+      })[0];
+      var limit = headLimit ? money(headLimit.str) : 0;
+
+      var facilityGroups = groups.filter(function (g) {
+        return g.items.some(function (it) {
+          return /^[A-Z][A-Z0-9]{2,14}$/.test(it.str) && !NOT_FACILITY[it.str] &&
+            near(it.x, anchors.fac, 45);
+        });
+      });
+
+      facilityGroups.forEach(function (g, gi) {
+        var fItem = g.items.filter(function (it) {
+          return /^[A-Z][A-Z0-9]{2,14}$/.test(it.str) && !NOT_FACILITY[it.str] &&
+            near(it.x, anchors.fac, 45);
+        })[0];
+        if (!fItem) return;
+
+        var outItem = g.items.filter(function (it) {
+          return isMoney(it.str) && near(it.x, anchors.out, 55);
+        })[0];
+        var instItem = g.items.filter(function (it) {
+          return isMoney(it.str) && near(it.x, anchors.lim, 55) && it !== fItem;
+        })[0];
+
+        /* The limit sits once, on the record's first line. */
+        var rowLimit = gi === 0 ? limit : 0;
+
+        var rowOut = outItem ? money(outItem.str) : 0;
+        var rowInst = instItem ? money(instItem.str) : 0;
+        if (rowOut === 0 && rowLimit === 0 && rowInst === 0) return;
+
+        seq++;
+        result.records.push({
+          no: seq,
+          date: date,
+          capacity: capItem && /^JOINT$/i.test(capItem.str) ? 'JOINT' : 'OWN',
+          collateral: col === '00' ? 'CLEAN' : (col ? 'PROPERTIES' : ''),
+          facility: fItem.str,
+          outstanding: rowOut,
+          limit: rowLimit,
+          legalStatus: '',
+          commitmentPerCCRIS: rowInst,
+          override: '',
+          floating: 'NO',
+          sourceSection: 'CCRIS'
+        });
+        result.debug.push('cris ' + fItem.str + ' out=' + (outItem ? money(outItem.str) : 0) +
+          ' lim=' + rowLimit + ' inst=' + (instItem ? money(instItem.str) : 0));
+      });
+    });
+
+    return result;
   }
 
   function looksLikeBankCCRIS(rows) {
