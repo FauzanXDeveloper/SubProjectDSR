@@ -850,6 +850,18 @@ function hfJointCCRISRows(a, k) {
     return total;
   }
 
+  /* Hand cash tops the two terms up to the property value. */
+  function hoaAutoHandCash(ho) {
+    var pv = num(ho && ho.propertyValue);
+    if (!(pv > 0)) return 0;
+    var t1 = (ho && ho.t1) || {};
+    var t1Total = num(t1.financing) + num(t1.renovation) + num(t1.mrtt) +
+      num(t1.valuation) + num(t1.legal);
+    var t2Fin = num(ho && ho.t2 && ho.t2.financing);
+    var gap = pv - (t1Total + t2Fin);
+    return gap > 0 ? Math.round(gap * 100) / 100 : 0;
+  }
+
   /* ---------------- hf form ---------------- */
 App.renderHF = function () {
     var h = App.state.hf;
@@ -863,9 +875,13 @@ App.renderHF = function () {
         ho.t2.valuation = '0'; ho.t2.legal = '0';
         ho.t2.sbrPct = ho.t1.sbrPct;
         if (num(ho.t2.tenureYears) > 10) ho.t2.tenureYears = '10';
-        /* Term 2 is funded by the facilities being settled. */
+        /* Term 2 is funded by the facilities being settled; hand cash is
+           whatever is still needed to reach the property value. */
         if (ho.t2.financingAuto !== false) {
           ho.t2.financing = String(hoaBtOutstanding());
+        }
+        if (ho.t2.handCashAuto !== false) {
+          ho.t2.handCash = String(hoaAutoHandCash(ho));
         }
       }
       var termGrid = function (t, p, coreOnly) {
@@ -934,6 +950,15 @@ App.renderHF = function () {
           if (hoa2FinPrev) hoa2FinPrev.call(this);
         };
       }
+      var hoa2Hand = el('hoa2-hand');
+      if (hoa2Hand) {
+        hoa2Hand.title = 'Auto: property value less Term 1 and Term 2 financing. Type your own figure to override, clear it to go back to auto.';
+        var hoa2HandPrev = hoa2Hand.oninput;
+        hoa2Hand.oninput = function () {
+          App.state.hf.hoa.t2.handCashAuto = String(this.value).trim() === '';
+          if (hoa2HandPrev) hoa2HandPrev.call(this);
+        };
+      }
       /* Term 2 shares term 1's SBR - only the spread differs. */
       var hoaSbrInput = el('hoa1-sbr');
       if (hoaSbrInput) {
@@ -956,9 +981,13 @@ App.renderHF = function () {
 App.computeHF = function () {
     var s = App.state, h = s.hf;
 
-    if (h.product === 'HOME ONE ACCOUNT' && h.hoa.t2 &&
-        h.hoa.t2.financingAuto !== false) {
-      h.hoa.t2.financing = String(hoaBtOutstanding());
+    if (h.product === 'HOME ONE ACCOUNT' && h.hoa.t2) {
+      if (h.hoa.t2.financingAuto !== false) {
+        h.hoa.t2.financing = String(hoaBtOutstanding());
+      }
+      if (h.hoa.t2.handCashAuto !== false) {
+        h.hoa.t2.handCash = String(hoaAutoHandCash(h.hoa));
+      }
     }
 
     return E.computeHFSummary({
@@ -1289,6 +1318,11 @@ App.computeHF = function () {
       if (fin2 && (document.activeElement !== fin2 ||
           String(fin2.value).trim() === '')) {
         fin2.value = App.fmtInput(App.state.hf.hoa.t2.financing, 'money');
+      }
+      var hand2 = el('hoa2-hand');
+      if (hand2 && (document.activeElement !== hand2 ||
+          String(hand2.value).trim() === '')) {
+        hand2.value = App.fmtInput(App.state.hf.hoa.t2.handCash, 'money');
       }
     }
     var s = App.state;

@@ -130,7 +130,7 @@ function defaultState() {
           ceilingPct: 10,
           t1: { financing: '', renovation: '', mrtt: '', valuation: '', legal: '',
                 tenureYears: '', sbrPct: 2.75, spreadPct: '' },
-          t2: { financing: '', handCash: '', financingAuto: true,
+          t2: { financing: '', handCash: '', financingAuto: true, handCashAuto: true,
                 renovation: '', mrtt: '', valuation: '', legal: '',
                 tenureYears: '', sbrPct: 2.75, spreadPct: '' }
         }
