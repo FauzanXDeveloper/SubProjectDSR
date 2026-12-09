@@ -284,6 +284,11 @@ function applicantHtml() {
       location: App.state.customer.workplaceLocation,
       household: App.state.customer.householdSize
     });
+    var uplift = (App.computed.stressTotal || 0) - (App.computed.totalCommitment || 0);
+    var proposed = res.ctf !== 0 ? res.ctf : res.instalment;
+    var stressCommit = res.grandTotal + proposed + uplift;
+    var stressNdi = netIncome - stressCommit;
+    var stressDsr = netIncome > 0 ? stressCommit / netIncome : 0;
     return '<div class="rep-prod">' +
       '<div class="rep-prod-h">Home Financing - ' + esc(h.product) + '</div>' +
       dl([
@@ -291,6 +296,9 @@ function applicantHtml() {
         ['Effective Rate', pct(res.effectiveRate, 2)],
         ['Instalment', fmt(res.instalment)],
         ['NDI', fmt(ndi)],
+        ['Stress Test Combined Instalment', fmt(stressCommit)],
+        ['Stress NDI', fmt(stressNdi)],
+        ['Stress DSR (%)', pct(stressDsr, DP)],
         ['Stress NDI (v2)', fmt(enh.stressNdiV2)]
       ], 3) + '</div>';
   }
@@ -321,23 +329,28 @@ function applicantHtml() {
     return '<div class="rep-prod">' +
       '<div class="rep-prod-h">Financing</div>' +
       dl([
-        ['Current DSR', pct(r.currentDSR, DP)],
-        ['Existing Commitment', fmt(App.computed.grandTotal)],
+        /* financing */
         ['Financing Requested', fmt(num(App.state.pf.amount))],
         ['Tenure (Month)', num(App.state.pf.tenureMonths) || '-'],
         ['Profit Rate', r.rateFrac != null ? pct(r.rateFrac, 2) : '-'],
         ['Instalment', fmt(r.instalment)],
+        ['Existing Commitment', fmt(App.computed.grandTotal)],
         ['New Commitment', fmt(r.newCommitment)],
         ['Net Disposable Income (NDI)', fmt(r.ndi)],
         ['New DSR', pct(r.newDSR, DP)],
+        ['Current DSR', pct(r.currentDSR, DP)],
         ['Net Income Increament (v2)', fmt(r.assumedNetIncome)],
-        ['Revised Stress NDI (v2)', fmt(r.stressNdiV2)],
+        /* PF aggregate */
         ['Existing PF (outstanding)', fmt(r.pfAggregate.existingPF)],
         ['New PF (this application)', fmt(r.pfAggregate.newPF)],
         ['PF Aggregated (outstanding)', fmt(r.pfAggregate.totalPF)],
+        ['', ''],
+        /* stress */
         ['Stress Test Combined Instalment', fmt(r.stressCommit)],
         ['Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)],
         ['Stress Test DSR (%)', pct(r.stressDSR, DP)],
+        ['Revised Stress NDI (v2)', fmt(r.stressNdiV2)],
+        /* unsecured */
         ['Existing Unsecured', fmt(r.unsecOutstanding - pfNew)],
         ['New Unsecured', fmt(pfNew + extraUnsec)],
         ['Unsecured Outstanding', fmt(r.unsecOutstanding + extraUnsec)],
@@ -664,7 +677,7 @@ App.buildPrintReport = function () {
       pricingTab
         ? ('<div class="rep-quote">' + bbaSheetHtml(pricingTab) + '</div>')
         : (applicantHtml() + commitmentsHtml() + incomeHtml() +
-           productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)),
+           productsHtml(mode) + decisionHtml(mode)),
       footerBand);
   };
 
