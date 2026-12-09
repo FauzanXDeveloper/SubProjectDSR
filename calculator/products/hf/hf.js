@@ -824,6 +824,27 @@ function hfJointCCRISRows(a, k) {
   }
 
 
+  /* Drop an exported BBA quotation on the HF page to reuse its financing. */
+  function handleBbaQuote(files) {
+    var file = files[0];
+    if (!file) return;
+    App.dzState('dz-bba-json', 'loading', 'Reading ' + esc(file.name) + ' ...');
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = App.applyBbaQuote(String(reader.result));
+      if (!res || !res.ok) {
+        App.dzState('dz-bba-json', 'error', res ? res.message : 'Could not read this file.');
+        return;
+      }
+      App.renderAll();
+      App.dzState('dz-bba-json', 'success', res.message);
+    };
+    reader.onerror = function () {
+      App.dzState('dz-bba-json', 'error', 'Could not read this file.');
+    };
+    reader.readAsText(file);
+  }
+
   /* ---------------- hf form ---------------- */
 App.renderHF = function () {
     var h = App.state.hf;
@@ -878,6 +899,11 @@ App.renderHF = function () {
     }
 
     var dsrBody =
+      '<div class="dropzone" id="dz-bba-json">' +
+      '<div class="dz-title">BBA quotation (JSON)</div>' +
+      '<div class="dz-sub">Drop or click &middot; fills the financing below from an exported BBA quote</div>' +
+      '<input type="file" id="file-bba-json" accept=".json,application/json" style="display:none"></div>' +
+      '<div id="dz-bba-json-msg"></div>' +
       '<div class="subhead">' + esc(h.product) + '</div>' +
       finGrid +
       '<div id="hf-out"></div>';
@@ -888,6 +914,9 @@ App.renderHF = function () {
     /* DSR Decision is the only view on the Home Financing page. The three
        BBA quotation forms live in the sidebar under the BBA group. */
     el('panel-hf').innerHTML = cardShell('card-hf', 'Home Financing', dsrBody);
+    if (App.bindDropzone) {
+      App.bindDropzone('dz-bba-json', 'file-bba-json', handleBbaQuote, false);
+    }
     if (h.product === 'HOME ONE ACCOUNT') {
       bindNum('hoa-prop', h.hoa, 'propertyValue'); bindNum('hf-ctf', h, 'ctf');
       [['hoa1', h.hoa.t1], ['hoa2', h.hoa.t2]].forEach(function (p) {
@@ -1654,21 +1683,9 @@ App.computeHF = function () {
     var host = el(panelId);
     if (!host) return;
     if (App.mode !== mode) { host.innerHTML = ''; return; }
-    host.innerHTML = cardShell('card-' + mode, title,
-      '<div class="bba-tools no-print">' +
-      '<button class="btn small secondary" id="bba-export-json" type="button">Export JSON</button>' +
-      '<button class="btn small secondary" id="bba-import-json" type="button">Import JSON</button>' +
-      '</div><div id="bba-host"></div>');
+    host.innerHTML = cardShell('card-' + mode, title, '<div id="bba-host"></div>');
     App.bbaTab = tab;
     renderHFPricingTab(el('bba-host'), tab);
-
-    var exportBtn = el('bba-export-json');
-    if (exportBtn) exportBtn.onclick = function () { App.exportCase(); };
-    var importBtn = el('bba-import-json');
-    if (importBtn) importBtn.onclick = function () {
-      var fileInput = el('import-file');
-      if (fileInput) fileInput.click();
-    };
   }
 
   App.renderBBAHomeOne = function () {

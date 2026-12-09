@@ -269,12 +269,76 @@ function getModeFileSuffix(mode) {
     return isFinite(n) ? n : 0;
   }
 
+  function normName(v) {
+    return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  /* "Fauzan" matches "Ahmad Fauzan bin Abu Aini"; punctuation and titles
+     are ignored, and a shared word of 4+ letters is enough. */
+  function caseNameSimilar(a, b) {
+    var x = normName(a), y = normName(b);
+    if (!x || !y) return true;
+    if (x === y) return true;
+    if (x.length >= 4 && y.length >= 4 &&
+        (x.indexOf(y) !== -1 || y.indexOf(x) !== -1)) return true;
+
+    var ta = String(a).toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+    var tb = String(b).toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+    var i;
+    for (i = 0; i < ta.length; i++) {
+      if (ta[i].length >= 4 && y.indexOf(ta[i]) !== -1) return true;
+    }
+    for (i = 0; i < tb.length; i++) {
+      if (tb[i].length >= 4 && x.indexOf(tb[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  /*
+    Drop an exported BBA quotation on the HF page: take only the quotation
+    (never the CCRIS / income of the other case) and prefill the HF product.
+  */
+  function applyBbaQuote(fileText) {
+    var parsed = null;
+    try { parsed = JSON.parse(fileText); } catch (error) { parsed = null; }
+
+    if (!parsed || parsed.format !== CASE_FILE_FORMAT || !parsed.state ||
+        typeof parsed.state !== 'object') {
+      return { ok: false, message: 'This file is not a DSR calculator case file.' };
+    }
+
+    var mode = String(parsed.mode || '');
+    if (mode.indexOf('bba-') !== 0) {
+      return { ok: false, message: 'This is not a BBA quotation file - use Import case for other files.' };
+    }
+
+    var current = CalculatorApp.state;
+    var quoteName = parsed.state.customer && parsed.state.customer.name;
+    var currentName = current.customer && current.customer.name;
+
+    if (quoteName && currentName && !caseNameSimilar(quoteName, currentName)) {
+      return { ok: false, message: 'This quotation belongs to ' + quoteName +
+        ' - the current case is ' + currentName + '.' };
+    }
+
+    current.hfPricing = parsed.state.hfPricing;
+    if (!currentName && quoteName) current.customer.name = quoteName;
+    prefillHfFromBba(mode, true);
+
+    var label = mode === 'bba-homeone' ? 'Home One Account'
+      : (mode === 'bba-puc' ? 'Property Financing (PUC)' : 'Property Financing (Structured)');
+    return { ok: true, message: 'Loaded the ' + label + ' quotation' +
+      (quoteName ? ' for ' + quoteName : '') + '.' };
+  }
+
+  CalculatorApp.applyBbaQuote = applyBbaQuote;
+
   /*
     A BBA quotation is saved on its own (no CCRIS / income yet). When it is
     imported, copy the quoted financing into the Home Financing product so
     that once the intake is completed the HF/DSR page is already filled in.
   */
-  function prefillHfFromBba(mode) {
+  function prefillHfFromBba(mode, force) {
     var m = String(mode || '');
     if (m.indexOf('bba-') !== 0) return;
 
@@ -285,8 +349,8 @@ function getModeFileSuffix(mode) {
     if (m === 'bba-homeone') {
       var src = hp.homeOne || {};
       var t1src = src.t1 || {}, t2src = src.t2 || {};
-      if (caseNum(h.hoa.propertyValue) || caseNum(h.hoa.t1.financing) ||
-          caseNum(h.hoa.t2.financing)) return;
+      if (!force && (caseNum(h.hoa.propertyValue) || caseNum(h.hoa.t1.financing) ||
+          caseNum(h.hoa.t2.financing))) return;
 
       h.product = 'HOME ONE ACCOUNT';
       h.hoa.propertyValue = src.propertyValue || '';
@@ -309,7 +373,7 @@ function getModeFileSuffix(mode) {
 
     var src2 = m === 'bba-puc' ? hp.puc : hp.structured;
     if (!src2) return;
-    if (caseNum(h.propertyValue) || caseNum(h.financing)) return;
+    if (!force && (caseNum(h.propertyValue) || caseNum(h.financing))) return;
 
     h.product = 'HOME FINANCING';
     h.propertyValue = src2.propertyValue || '';
