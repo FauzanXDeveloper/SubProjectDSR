@@ -838,6 +838,15 @@ App.renderHF = function () {
         bindTenureSelect(p[0] + '-tenure', p[1], 'tenureYears'); bindNum(p[0] + '-sbr', p[1], 'sbrPct');
         bindNum(p[0] + '-spread', p[1], 'spreadPct');
       });
+      /* Term 2 shares term 1's SBR - only the spread differs. */
+      var hoaSbrInput = el('hoa1-sbr');
+      if (hoaSbrInput) {
+        var hoaSbrPrev = hoaSbrInput.oninput;
+        hoaSbrInput.oninput = function () {
+          if (hoaSbrPrev) hoaSbrPrev.call(this);
+          App.state.hf.hoa.t2.sbrPct = this.value;
+        };
+      }
     } else {
       bindNum('hf-prop', h, 'propertyValue'); bindNum('hf-fin', h, 'financing');
       bindNum('hf-mrtt', h, 'mrtt'); bindNum('hf-val', h, 'valuation');
@@ -888,7 +897,12 @@ App.computeHF = function () {
       };
     }
 
-    var a = term(hoa.t1), b = term(hoa.t2);
+    var a = term(hoa.t1);
+    /* One SBR for both terms; only the spread differs. Term 2 has no fees. */
+    var b = term({
+      financing: hoa.t2.financing, renovation: 0, mrtt: 0, valuation: 0, legal: 0,
+      tenureYears: hoa.t2.tenureYears, sbrPct: hoa.t1.sbrPct, spreadPct: hoa.t2.spreadPct
+    });
     var valuation = a.valuation + b.valuation;
     var legal = a.legal + b.legal;
     var mrtt = a.mrtt + b.mrtt;
@@ -1143,6 +1157,14 @@ App.computeHF = function () {
   }
 
   App.refreshHF = function () {
+    /* One SBR for both terms; only the spread differs. */
+    if (App.state.hf.product === 'HOME ONE ACCOUNT' && App.state.hf.hoa.t2) {
+      App.state.hf.hoa.t2.sbrPct = App.state.hf.hoa.t1.sbrPct;
+      App.state.hf.hoa.t2.renovation = '0';
+      App.state.hf.hoa.t2.mrtt = '0';
+      App.state.hf.hoa.t2.valuation = '0';
+      App.state.hf.hoa.t2.legal = '0';
+    }
     var r = App.computeHF();
     var s = App.state;
 
