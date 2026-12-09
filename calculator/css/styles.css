@@ -855,6 +855,9 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   }
 
   .rep-dl { display: grid; gap: 1px 18px; margin: 0; }
+  .rep-dl-group { display: flex; gap: 18px; align-items: flex-start; }
+  .rep-dl-group > .rep-dl { flex: 1; min-width: 0; }
+  .rep-dl-group > .rep-dl.c2 { flex: 2; }
   .rep-dl.c2, .rep-dl.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rep-dl-item {
     display: flex; justify-content: space-between; gap: 8px;

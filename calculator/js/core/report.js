@@ -29,6 +29,13 @@
     return '<dl class="rep-dl c' + (cols || 3) + '">' + cells + '</dl>';
   }
 
+  /* Side-by-side single/dual column groups (financing on one side, stress on the other). */
+  function dlGroup(columns) {
+    return '<div class="rep-dl-group">' + columns.map(function (col) {
+      return dl(col.pairs, col.cols || 1);
+    }).join('') + '</div>';
+  }
+
   function figures(items) {
     return '<div class="rep-figs">' + items.map(function (i) {
       return '<div class="rep-fig' + (i[2] ? ' ' + i[2] : '') + '">' +
@@ -291,16 +298,20 @@ function applicantHtml() {
     var stressDsr = netIncome > 0 ? stressCommit / netIncome : 0;
     return '<div class="rep-prod">' +
       '<div class="rep-prod-h">Home Financing - ' + esc(h.product) + '</div>' +
-      dl([
-        ['Financing', fmt(res.totalFinancing)],
-        ['Effective Rate', pct(res.effectiveRate, 2)],
-        ['Instalment', fmt(res.instalment)],
-        ['NDI', fmt(ndi)],
-        ['Stress Test Combined Instalment', fmt(stressCommit)],
-        ['Stress NDI', fmt(stressNdi)],
-        ['Stress DSR (%)', pct(stressDsr, DP)],
-        ['Stress NDI (v2)', fmt(enh.stressNdiV2)]
-      ], 3) + '</div>';
+      dlGroup([
+        { cols: 1, pairs: [
+          ['Financing', fmt(res.totalFinancing)],
+          ['Effective Rate', pct(res.effectiveRate, 2)],
+          ['Instalment', fmt(res.instalment)],
+          ['NDI', fmt(ndi)]
+        ] },
+        { cols: 1, pairs: [
+          ['Stress Test Combined Instalment', fmt(stressCommit)],
+          ['Stress NDI', fmt(stressNdi)],
+          ['Stress DSR (%)', pct(stressDsr, DP)],
+          ['Stress NDI (v2)', fmt(enh.stressNdiV2)]
+        ] }
+      ]) + '</div>';
   }
   function ccBlock(res, heading) {
     return '<div class="rep-prod">' +
@@ -328,34 +339,33 @@ function applicantHtml() {
 
     return '<div class="rep-prod">' +
       '<div class="rep-prod-h">Financing</div>' +
-      dl([
-        /* financing */
-        ['Financing Requested', fmt(num(App.state.pf.amount))],
-        ['Tenure (Month)', num(App.state.pf.tenureMonths) || '-'],
-        ['Profit Rate', r.rateFrac != null ? pct(r.rateFrac, 2) : '-'],
-        ['Instalment', fmt(r.instalment)],
-        ['Existing Commitment', fmt(App.computed.grandTotal)],
-        ['New Commitment', fmt(r.newCommitment)],
-        ['Net Disposable Income (NDI)', fmt(r.ndi)],
-        ['New DSR', pct(r.newDSR, DP)],
-        ['Current DSR', pct(r.currentDSR, DP)],
-        ['Net Income Increament (v2)', fmt(r.assumedNetIncome)],
-        /* PF aggregate */
-        ['Existing PF (outstanding)', fmt(r.pfAggregate.existingPF)],
-        ['New PF (this application)', fmt(r.pfAggregate.newPF)],
-        ['PF Aggregated (outstanding)', fmt(r.pfAggregate.totalPF)],
-        ['', ''],
-        /* stress */
-        ['Stress Test Combined Instalment', fmt(r.stressCommit)],
-        ['Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)],
-        ['Stress Test DSR (%)', pct(r.stressDSR, DP)],
-        ['Revised Stress NDI (v2)', fmt(r.stressNdiV2)],
-        /* unsecured */
-        ['Existing Unsecured', fmt(r.unsecOutstanding - pfNew)],
-        ['New Unsecured', fmt(pfNew + extraUnsec)],
-        ['Unsecured Outstanding', fmt(r.unsecOutstanding + extraUnsec)],
-        ['New DSR Unsecured (%)', pct(unsecDsr, DP)]
-      ], 2) + '</div>';
+      dlGroup([
+        { cols: 2, pairs: [
+          ['Financing Requested', fmt(num(App.state.pf.amount))],
+          ['Tenure (Month)', num(App.state.pf.tenureMonths) || '-'],
+          ['Profit Rate', r.rateFrac != null ? pct(r.rateFrac, 2) : '-'],
+          ['Instalment', fmt(r.instalment)],
+          ['Existing Commitment', fmt(App.computed.grandTotal)],
+          ['New Commitment', fmt(r.newCommitment)],
+          ['Net Disposable Income (NDI)', fmt(r.ndi)],
+          ['New DSR', pct(r.newDSR, DP)],
+          ['Current DSR', pct(r.currentDSR, DP)],
+          ['Net Income Increament (v2)', fmt(r.assumedNetIncome)],
+          ['Existing PF (outstanding)', fmt(r.pfAggregate.existingPF)],
+          ['New PF (this application)', fmt(r.pfAggregate.newPF)],
+          ['PF Aggregated (outstanding)', fmt(r.pfAggregate.totalPF)],
+          ['Existing Unsecured', fmt(r.unsecOutstanding - pfNew)],
+          ['New Unsecured', fmt(pfNew + extraUnsec)],
+          ['Unsecured Outstanding', fmt(r.unsecOutstanding + extraUnsec)],
+          ['New DSR Unsecured (%)', pct(unsecDsr, DP)]
+        ] },
+        { cols: 1, pairs: [
+          ['Stress Test Combined Instalment', fmt(r.stressCommit)],
+          ['Stress Net Disposable Income (Stress NDI)', fmt(r.stressNdi)],
+          ['Stress Test DSR (%)', pct(r.stressDSR, DP)],
+          ['Revised Stress NDI (v2)', fmt(r.stressNdiV2)]
+        ] }
+      ]) + '</div>';
   }
 
   function productsHtml(mode) {
