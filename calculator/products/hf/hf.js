@@ -1572,8 +1572,8 @@ App.computeHF = function () {
       html = '<div class="tile-grid" style="margin-top:12px">' +
         tile('FEC (Entry Cost)', fmt(r.fec)) +
         tile('Total Financing', fmt(r.totalFinancing)) +
-        tile('Original HF MOF', fmtPct(r.origMOF)) +
-        tile('Total MOF', fmtPct(r.totalMOF)) +
+        tile('Original HF MOF', fmtPct(r.origMOF, 2)) +
+        tile('Total MOF', fmtPct(r.totalMOF, 2)) +
         tile('Effective Rate', fmtPct(r.effectiveRate, 2)) +
         tile('Selling Price @ Ceiling', fmt(r.sellingPrice), 'accent') +
         tile('Instalment @ Ceiling', fmt(r.instalmentCeiling)) +
@@ -1611,7 +1611,6 @@ App.computeHF = function () {
         tile('Effective Rate', fmtPct(rp.effectiveRate, 2)) +
         tile('Selling Price incl Grace @ Ceiling', fmt(rp.sellingPriceWithGrace), 'accent') +
         tile('Grace Monthly Profit @ Ceiling', fmt(rp.graceMonthlyCeiling)) +
-        tile('Grace Monthly Profit @ Effective', fmt(rp.graceMonthlyEffective)) +
         tile('Instalment @ Ceiling (after grace)', fmt(rp.instalmentCeiling)) +
         tile('Instalment @ Effective (after grace)', fmt(rp.instalmentEffective), 'good') +
         '</div>';

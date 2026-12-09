@@ -1337,7 +1337,14 @@ App.renderCCRIS = function () {
     App.syncManualPcb();
     var months = App.state.income.manualMonths;
     var head = '<tr><th>Month</th>' + MONTH_COLS.map(function (c) {
-      return '<th>' + c[1] + '</th>'; }).join('') + '</tr>';
+      if (c[0] === 'socso') {
+        return '<th title="PERKESO on basic + fixed allowance + other income + commission + OT, capped at RM6,000">' + c[1] + '</th>';
+      }
+      if (c[0] === 'pcb') {
+        return '<th title="LHDN PCB table on basic + fixed allowance + other income + commission + OT">' + c[1] + '</th>';
+      }
+      return '<th>' + c[1] + '</th>';
+    }).join('') + '</tr>';
     var rows = months.map(function (m, i) {
 
       var rowLocked = locked && !!m.orig;
