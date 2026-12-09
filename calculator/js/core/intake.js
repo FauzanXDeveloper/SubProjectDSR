@@ -145,8 +145,9 @@
 
     var btCC = 0, btPF = 0;
     (s.bt || []).forEach(function (r) {
-      if (r.type === 'BT') btCC += E.btRepayment(r.outstanding);
-      else btPF += num(r.repayment) || E.btRepayment(r.outstanding);
+      var rep = App.btRepaymentOf(r);
+      if (r.type === 'BT') btCC += rep;
+      else btPF += rep;
     });
     var btTotal = btCC + btPF;
 
@@ -219,7 +220,7 @@ App.renderCustomer = function () {
     var lockAttr = locked ? ' disabled' : '';
     var lockCls = locked ? 'readonly' : 'editable';
     /* iScore comes from the report: lock it unless an application form was used. */
-    var iscoreLocked = locked && !c.fromAppForm && String(App.state.iScore || '').trim() !== '';
+    var iscoreLocked = locked && String(App.state.iScore || '').trim() !== '';
     var body;
     if (isBba) {
       var today = new Date();
@@ -349,15 +350,17 @@ App.renderCustomer = function () {
 
   App.btRepaymentOf = function (bt, variant) {
     if (!bt) return 0;
+    /* A repayment the user typed always wins. */
+    if (bt.repaymentAuto === false) return num(bt.repayment);
+    if (num(bt.repayment) && bt.type !== 'BT') return num(bt.repayment);
     if (bt.type === 'BT') {
       var o = Math.abs(num(bt.outstanding));
       if (variant === 'HF') return o * (E.CONFIG.ccris.btRatePct / 100);
       return E.btRepayment(o);
     }
-    if (num(bt.repayment)) return num(bt.repayment);
     /* Manual settlement with no typed instalment falls back to the 5%
        estimate, exactly like a balance transfer. */
-    return bt.repaymentAuto === false ? 0 : E.btRepayment(bt.outstanding);
+    return num(bt.repayment) || E.btRepayment(bt.outstanding);
   };
 
   App.cardOverrideFor = function (outstanding) {
@@ -758,21 +761,16 @@ App.renderCCRIS = function () {
     var btRows = (s.bt || []).map(function (r, i) {
 
       var linked = App.btLinkResolve(s.ccris, r) >= 0;
-      var manual = !linked;
-      var repAuto = manual && r.type !== 'BT' && r.repaymentAuto !== false;
-      var repShown = repAuto
-        ? (num(r.outstanding) ? Math.round(E.btRepayment(r.outstanding) * 100) / 100 : '')
-        : r.repayment;
+      var repNow = App.btRepaymentOf(r);
+      var repShown = repNow ? Math.round(repNow * 100) / 100 : '';
       return '<tr data-bti="' + i + '">' +
         '<td class="editable">' + selectHtml(['BT', 'SETTLE'], r.type).replace('<select', '<select data-btf="type"')
           .replace('>BT<', '>CC Balance Transfer<').replace('>SETTLE<', '>Facility Settlement<') + '</td>' +
         '<td class="editable">' + App.btLinkSelectHtml(s.ccris, s.bt, i) +
         '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" placeholder="Manual amount"' +
         ' value="' + esc(r.outstanding) + '"' + (linked ? ' disabled' : '') + '></td>' +
-        (r.type === 'BT' || linked
-          ? '<td class="readonly" id="bt-rep-' + i + '">-</td>'
-          : '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
-            ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>') +
+        '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
+        ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>' +
         '<td><button class="row-del" data-btdel="' + i + '">&times;</button></td></tr>';
     }).join('');
 
@@ -951,10 +949,9 @@ App.renderCCRIS = function () {
         b.repaymentAuto = String(ev.target.value).trim() === '';
       }
 
-      /* A manual settlement row mirrors the CC balance transfer: the
-         monthly repayment follows the amount typed, until it is overwritten. */
-      if (f === 'outstanding' && b.type !== 'BT' && !b.link &&
-          b.repaymentAuto !== false) {
+      /* The monthly repayment follows the amount typed (5%), for both a
+         balance transfer and a facility settlement, until it is overwritten. */
+      if (f === 'outstanding' && !b.link && b.repaymentAuto !== false) {
         var derived = Math.round(E.btRepayment(ev.target.value) * 100) / 100;
         b.repayment = derived ? String(derived) : '';
         var rep = tr.querySelector('input[data-btf="repayment"]');
@@ -980,9 +977,8 @@ App.renderCCRIS = function () {
           }
         }
 
-        /* Switching to a manual settlement starts from the 5% estimate. */
-        if (b.type === 'SETTLE' && !b.link) {
-          b.repaymentAuto = true;
+        /* Switching type keeps a typed repayment; otherwise re-estimate. */
+        if (!b.link && b.repaymentAuto !== false) {
           var derivedRep = Math.round(E.btRepayment(b.outstanding) * 100) / 100;
           b.repayment = derivedRep ? String(derivedRep) : '';
         }
@@ -1404,19 +1400,24 @@ App.renderCCRIS = function () {
     var preview = E.calcEPFIncome(epf.months.map(function (m) { return m.employee; }),
       epf.epfRatePct, epf.deductions, epf.deductionsAuto);
     var eff = preview.deductions || d;
-    var autoD = preview.deductionsAuto || { epf: true, socso: true };
     var money = function (v) { return v === '' || v == null ? '' : String(Math.round(num(v) * 100) / 100); };
+    var soc = E.socsoBreakdown ? E.socsoBreakdown(preview.grossIncome) : null;
+    var socsoTip = soc
+      ? 'PERKESO: SOCSO ' + money(soc.employee) + ' + Faedah Lindung 24 Jam ' + money(soc.coverage24h) +
+        ' + Akta 800 (EIS) ' + money(soc.eis) + ' = ' + money(soc.total) +
+        ' (ceiling RM' + num(E.CONFIG.income.socsoWageCeiling) + '). Type your own figure to override, clear it to go back to auto.'
+      : 'Type your own figure to override, clear it to go back to auto.';
     return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Month</th><th>Caruman Ahli</th><th>Implied Monthly Income (@' + esc(rate) + '%)</th></tr></thead>' +
       '<tbody id="epf-tbody">' + rows + '</tbody></table></div>' +
       '<div class="subhead">Deductions</div>' +
       '<div class="grid c4">' +
-      '<div class="field"><label>EPF' + (autoD.epf ? ' <span class="auto-tag">auto @11%</span>' : '') + '</label>' +
+      '<div class="field"><label>EPF</label>' +
       '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="epf" value="' +
-      esc(money(eff.epf)) + '" title="11% of the recognised gross income - type your own figure to override, clear it to go back to auto"></div>' +
+      esc(money(eff.epf)) + '" title="' + esc('11% of the recognised gross income - type your own figure to override, clear it to go back to auto') + '"></div>' +
       '<div class="field"><label>PCB / Zakat</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="pcb" value="' + esc(d.pcb) + '"></div>' +
-      '<div class="field"><label>SOCSO' + (autoD.socso ? ' <span class="auto-tag">auto table</span>' : '') + '</label>' +
+      '<div class="field"><label>SOCSO / EIS</label>' +
       '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="socso" value="' +
-      esc(money(eff.socso)) + '" title="PERKESO schedule (employee 0.5%, ceiling RM6,000) - type your own figure to override, clear it to go back to auto"></div>' +
+      esc(money(eff.socso)) + '" title="' + esc(socsoTip) + '"></div>' +
       '<div class="field"><label>Other deductions</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-edf="other" value="' + esc(d.other) + '"></div></div>';
   }
 
@@ -1636,18 +1637,14 @@ App.renderCCRIS = function () {
       App.renderIncome();
       App.refreshOutputs();
       var otherPDFs = pdfFiles.filter(function (f) { return epfFiles.indexOf(f) === -1; });
-      dzState('dz-income', 'success',
-        'EPF statement' + (epfFiles.length > 1 ? 's' : '') +
-        ' parsed (' + epfFiles.length + ' file' + (epfFiles.length > 1 ? 's' : '') + '): ' +
-        months.length + ' months loaded (' + months[0].label + ' to ' +
-        months[months.length - 1].label + ')' +
-        (prior.length ? ' - ' + (added > 0 ? added + ' new month' + (added === 1 ? '' : 's') +
-          ' merged with the ' + prior.length + ' already attached'
-          : 'already-attached months refreshed') + '. Attach another year to extend the timeline.'
-          : '. Attach another year to extend the timeline.') +
-        ' Switched to EPF Statement mode - review the figures below.' +
-        (otherPDFs.length ? ' Other PDF(s) were not processed in this batch; upload payslips separately.' : '') +
-        (identityNote ? ' ' + identityNote : ''));
+      /* The months are visible in the grid, so only surface what needs action:
+         an identity note or files that were skipped. */
+      var epfNotes = [];
+      if (identityNote) epfNotes.push(identityNote);
+      if (otherPDFs.length) {
+        epfNotes.push(otherPDFs.length + ' other PDF(s) were not processed in this batch; upload payslips separately.');
+      }
+      dzState('dz-income', epfNotes.length ? 'success' : '', epfNotes.join(' '));
     } catch (e) {
       dzState('dz-income', 'error', 'EPF parsing failed: ' + esc(e.message) + ' - enter the months manually.');
       console.error(e);
@@ -1826,12 +1823,12 @@ App.renderCCRIS = function () {
         if (oi && oi.value !== String(row.outstanding == null ? '' : row.outstanding)) {
           oi.value = String(row.outstanding == null ? '' : row.outstanding);
         }
-      } else {
-        var ri = tr && tr.querySelector('input[data-btf="repayment"]');
-        if (ri && document.activeElement !== ri && ri.value !==
-            String(row.repayment == null ? '' : row.repayment)) {
-          ri.value = String(row.repayment == null ? '' : row.repayment);
-        }
+      }
+      var ri = tr && tr.querySelector('input[data-btf="repayment"]');
+      var repWant = App.btRepaymentOf(row);
+      repWant = repWant ? String(Math.round(repWant * 100) / 100) : '';
+      if (ri && document.activeElement !== ri && ri.value !== repWant) {
+        ri.value = repWant;
       }
     });
     var btT = el('bt-total'); if (btT) btT.textContent = amt(c.btTotal);

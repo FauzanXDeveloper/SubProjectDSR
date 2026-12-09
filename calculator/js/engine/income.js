@@ -59,22 +59,39 @@
 
   /*
     PERKESO builds its schedule on the midpoint of each RM100 wage band
-    (band 5,900.01 - 6,000 uses 5,950) and rounds the employer share up to
-    the nearest 5 sen. The employee share therefore lands on .25 / .75 and
-    the maximum at the RM6,000 ceiling is RM29.75. Rate and ceiling are
-    config values because the schedule changes when the ceiling moves
-    (RM4,000 -> RM5,000 in 2022 -> RM6,000 in Sept 2024).
+    (band 5,900.01 - 6,000 uses 5,950) and rounds each column up to the
+    nearest 5 sen. The employee side is three separate contributions:
+      - SOCSO / PERKESO employee share ......... 0.5%
+      - Faedah Lindung 24 Jam (24-hour cover) .. 0.75%
+      - Akta 800 / EIS employee share .......... 0.2%
+    At the RM6,000 ceiling that is 29.75 + 44.65 + 11.90 = 86.30.
+    Rate and ceiling are config values because the schedule changes when
+    the ceiling moves (RM4,000 -> RM5,000 in 2022 -> RM6,000 in Sept 2024).
   */
-  function socsoEmployee(wage) {
+  function socsoBandMid(wage) {
     var ceiling = num(CFG().socsoWageCeiling) || 6000;
-    var pct = num(CFG().socsoEmployeePct) || 0.5;
     var w = Math.min(Math.abs(num(wage)), ceiling);
     if (!(w > 0)) return 0;
     var bandLow = Math.max(0, (Math.ceil(round2(w / 100)) - 1) * 100);
-    var mid = Math.min(bandLow + 50, ceiling - 50);
+    return Math.min(bandLow + 50, ceiling - 50);
+  }
+
+  function scheduledShare(mid, pct) {
+    if (!(mid > 0) || !(pct > 0)) return 0;
     var raw = mid * (pct / 100);
     return Math.round(Math.ceil(raw / 0.05 - 1e-9) * 5) / 100;
   }
+
+  function socsoBreakdown(wage) {
+    var mid = socsoBandMid(wage);
+    var employee = scheduledShare(mid, num(CFG().socsoEmployeePct) || 0.5);
+    var coverage = scheduledShare(mid, num(CFG().socso24hPct) || 0.75);
+    var eis = scheduledShare(mid, num(CFG().eisEmployeePct) || 0.2);
+    return { bandMid: mid, employee: employee, coverage24h: coverage,
+      eis: eis, total: round2(employee + coverage + eis) };
+  }
+
+  function socsoEmployee(wage) { return socsoBreakdown(wage).total; }
 
   function epfEmployeeIncome(gross, pct) {
     var p = num(pct) || num(CFG().epfEmployeePct) || CFG().epfDefaultRatePct;
@@ -261,6 +278,7 @@
   Engine.calcNormalManual = calcNormalManual;
   Engine.calcEPFIncome = calcEPFIncome;
   Engine.socsoEmployee = socsoEmployee;
+  Engine.socsoBreakdown = socsoBreakdown;
   Engine.epfEmployeeIncome = epfEmployeeIncome;
   Engine.calcBizman = calcBizman;
   Engine.calcBizmanHF = calcBizmanHF;

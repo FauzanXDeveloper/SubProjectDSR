@@ -115,20 +115,16 @@ function hfJointCCRISRows(a, k) {
     var btRows = (a.bt || []).map(function (r, i) {
 
       var linked = App.btLinkResolve(a.ccris, r) >= 0;
-      var repAuto = !linked && r.type !== 'BT' && r.repaymentAuto !== false;
-      var repShown = repAuto
-        ? (num(r.outstanding) ? Math.round(E.btRepayment(r.outstanding) * 100) / 100 : '')
-        : r.repayment;
+      var jrepNow = App.btRepaymentOf(r, 'HF');
+      var repShown = jrepNow ? Math.round(jrepNow * 100) / 100 : '';
       return '<tr data-bti="' + i + '">' +
         '<td class="editable">' + hfSelect(['BT', 'SETTLE'], r.type, 'data-btf="type"')
           .replace('>BT<', '>CC Balance Transfer<').replace('>SETTLE<', '>Facility Settlement<') + '</td>' +
         '<td class="editable">' + App.btLinkSelectHtml(a.ccris, a.bt, i) +
         '<input data-btf="outstanding" type="text" inputmode="decimal" data-fmt="money" placeholder="Manual amount"' +
         ' value="' + esc(r.outstanding) + '"' + (linked ? ' disabled' : '') + '></td>' +
-        (r.type === 'BT' || linked
-          ? '<td class="readonly" id="hfj-btrep-' + k + '-' + i + '">-</td>'
-          : '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
-            ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>') +
+        '<td class="editable"><input data-btf="repayment" type="text" inputmode="decimal" data-fmt="money"' +
+        ' placeholder="Auto 5%" value="' + esc(repShown) + '"></td>' +
         '<td><button class="row-del" data-btdel="' + i + '">&times;</button></td></tr>';
     }).join('');
 
@@ -206,17 +202,22 @@ function hfJointCCRISRows(a, k) {
     var preview = E.calcEPFIncome((epf.months || []).map(function (m) { return m.employee; }),
       epf.epfRatePct, epf.deductions, epf.deductionsAuto);
     var eff = preview.deductions || d;
-    var autoD = preview.deductionsAuto || { epf: true, socso: true };
     var money2 = function (v) { return v === '' || v == null ? '' : String(Math.round(num(v) * 100) / 100); };
+    var jsoc = E.socsoBreakdown ? E.socsoBreakdown(preview.grossIncome) : null;
+    var jsocTip = jsoc
+      ? 'PERKESO: SOCSO ' + money2(jsoc.employee) + ' + Faedah Lindung 24 Jam ' + money2(jsoc.coverage24h) +
+        ' + Akta 800 (EIS) ' + money2(jsoc.eis) + ' = ' + money2(jsoc.total) +
+        ' (ceiling RM' + num(E.CONFIG.income.socsoWageCeiling) + '). Type your own figure to override, clear it to go back to auto.'
+      : 'Type your own figure to override, clear it to go back to auto.';
     return '<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>#</th><th>Month</th><th>Caruman Ahli</th><th>Implied Income (@' + esc(rate) + '%)</th></tr></thead>' +
       '<tbody data-hfjepf="' + k + '">' + rows + '</tbody></table></div>' +
       '<div class="subhead">Deductions</div>' +
       '<div class="grid c4">' +
-      '<div class="field"><label>EPF' + (autoD.epf ? ' <span class="auto-tag">auto @11%</span>' : '') + '</label>' +
+      '<div class="field"><label>EPF</label>' +
       '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="epf" value="' + esc(money2(eff.epf)) + '" title="11% of the recognised gross income - type your own figure to override, clear it to go back to auto"></div>' +
       '<div class="field"><label>PCB / Zakat</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="pcb" value="' + esc(d.pcb) + '"></div>' +
-      '<div class="field"><label>SOCSO' + (autoD.socso ? ' <span class="auto-tag">auto table</span>' : '') + '</label>' +
-      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="socso" value="' + esc(money2(eff.socso)) + '" title="PERKESO schedule (employee 0.5%, ceiling RM6,000) - type your own figure to override, clear it to go back to auto"></div>' +
+      '<div class="field"><label>SOCSO / EIS</label>' +
+      '<input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="socso" value="' + esc(money2(eff.socso)) + '" title="' + esc(jsocTip) + '"></div>' +
       '<div class="field"><label>Other</label><input class="editable" type="text" inputmode="decimal" data-fmt="money" data-jedf="other" value="' + esc(d.other) + '"></div></div>';
   }
 
@@ -379,7 +380,7 @@ function hfJointCCRISRows(a, k) {
           jb.repaymentAuto = String(t.value).trim() === '';
         }
 
-        if (t.dataset.btf === 'outstanding' && jb.type !== 'BT' && !jb.link &&
+        if (t.dataset.btf === 'outstanding' && !jb.link &&
             jb.repaymentAuto !== false) {
           var jder = Math.round(E.btRepayment(t.value) * 100) / 100;
           jb.repayment = jder ? String(jder) : '';
@@ -406,8 +407,7 @@ function hfJointCCRISRows(a, k) {
             }
           }
 
-          if (b.type === 'SETTLE' && !b.link) {
-            b.repaymentAuto = true;
+          if (!b.link && b.repaymentAuto !== false) {
             var jd2 = Math.round(E.btRepayment(b.outstanding) * 100) / 100;
             b.repayment = jd2 ? String(jd2) : '';
           }
@@ -1060,12 +1060,12 @@ App.computeHF = function () {
           if (oi && oi.value !== String(row.outstanding == null ? '' : row.outstanding)) {
             oi.value = String(row.outstanding == null ? '' : row.outstanding);
           }
-        } else {
-          var ri = trB && trB.querySelector('input[data-btf="repayment"]');
-          if (ri && document.activeElement !== ri && ri.value !==
-              String(row.repayment == null ? '' : row.repayment)) {
-            ri.value = String(row.repayment == null ? '' : row.repayment);
-          }
+        }
+        var ri = trB && trB.querySelector('input[data-btf="repayment"]');
+        var jrepWant = App.btRepaymentOf(row, 'HF');
+        jrepWant = jrepWant ? String(Math.round(jrepWant * 100) / 100) : '';
+        if (ri && document.activeElement !== ri && ri.value !== jrepWant) {
+          ri.value = jrepWant;
         }
       });
       var totals = null;
@@ -1351,8 +1351,7 @@ App.computeHF = function () {
             if (E.isUnsecuredLine(row)) unsecExisting += Math.abs(num(row.outstanding));
           });
           (ja.bt || []).forEach(function (b) {
-            unsecBtTotal += b.type === 'BT' ? E.btRepayment(b.outstanding)
-        : (num(b.repayment) || (b.repaymentAuto === false ? 0 : E.btRepayment(b.outstanding)));
+            unsecBtTotal += App.btRepaymentOf(b, 'HF');
           });
           unsecCommitBase += E.totalCommitments(ja.ccris || [], jaType, 'HF').unsecuredTotal;
         });

@@ -93,8 +93,12 @@
       epfDefaultRatePct: 11,
       epfEmployeePct: 11,
       /* PERKESO employee share, on the midpoint of each RM100 wage band,
-         capped at the current wage ceiling (RM6,000 from Sept 2024). */
+         capped at the current wage ceiling (RM6,000 from Sept 2024). The
+         employee side covers SOCSO 0.5%, Faedah Lindung 24 Jam 0.75% and
+         Akta 800 / EIS 0.2%. */
       socsoEmployeePct: 0.5,
+      socso24hPct: 0.75,
+      eisEmployeePct: 0.2,
       socsoWageCeiling: 6000,
       incomeTypeRatioPct: 25,
       bizmanVariationPct: 25
