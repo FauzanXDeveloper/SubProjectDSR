@@ -66,20 +66,38 @@ function headerHtml(mode) {
       '</div></header>';
   }
 
-  function footerHtml() {
-    return '<footer class="rep-foot">' +
+  function footerHtml(band) {
+    return '<footer class="rep-foot">' + (band || '') +
+      '<div class="rep-foot-legal">' +
       'Copyright &copy; ' + new Date().getFullYear() + ' Al Rajhi Banking &amp; Investment Corporation (Malaysia) Bhd<br>' +
       'Built by Retail Credit Risk (RCR) since July 2026<br>' +
       'For internal credit evaluation use only.' +
-    '</footer>';
+      '</div></footer>';
   }
 
-  function shellHtml(mode, content) {
+  function shellHtml(mode, content, band) {
     return '<table class="rep-shell">' +
       '<thead><tr><td>' + headerHtml(mode) + '</td></tr></thead>' +
       '<tbody><tr><td>' + content + '</td></tr></tbody>' +
-      '<tfoot><tr><td></td></tr></tfoot>' +
-    '</table>' + footerHtml();
+      '<tfoot><tr><td' + (band ? ' class="rep-foot-room"' : '') + '></td></tr></tfoot>' +
+    '</table>' + footerHtml(band);
+  }
+
+  /* Application summary lives in the page footer so it shows on every page. */
+  function summaryBandHtml(d) {
+    if (!d || d.kind !== 'single') return '';
+    var instalment = d.parts.reduce(function (sum, part) { return sum + part.amount; }, 0);
+    var parts = d.multi ? '<span class="rep-fs-part">' + d.parts.map(function (p) {
+      return esc(p.label) + ' ' + fmt(p.amount);
+    }).join(' &middot; ') + '</span>' : '';
+    return '<div class="rep-foot-summary">' +
+      '<span class="rep-fs-title">Application Summary</span>' + parts +
+      '<span><i>Instalment</i><b>' + fmt(instalment) + '</b></span>' +
+      '<span><i>New Commitment</i><b>' + fmt(d.commitment) + '</b></span>' +
+      '<span><i>New DSR</i><b>' + pct(d.dsr, DP) + '</b></span>' +
+      '<span><i>NDI (normal)</i><b>' + fmt(d.ndi) + '</b></span>' +
+      '<span><i>Stress NDI (v2)</i><b>' + fmt(d.stressNdiV2) + '</b></span>' +
+      '</div>';
   }
 
   /* ---------------- sections ---------------- */
@@ -617,23 +635,8 @@ function decisionHtml(mode) {
         '<div class="rep-dec-note">Home instalment ' + fmt(d.hfInst) + ' split &divide; ' + d.N + '</div>' + tbl);
     }
 
-    var extra = d.multi ? ('<div class="rep-dec-parts">' + d.parts.map(function (p) {
-      return esc(p.label) + ': ' + fmt(p.amount);
-    }).join('  &middot;  ') + '</div>') : '';
-
-    var instalment = d.parts.reduce(function (sum, part) { return sum + part.amount; }, 0);
-    function sumItem(label, value) {
-      return '<div class="rep-sum-item"><span>' + label + '</span><b>' + value + '</b></div>';
-    }
-    var summary =
-      '<div class="rep-summary">' +
-      sumItem('Monthly Instalment', fmt(instalment)) +
-      sumItem('New Commitment', fmt(d.commitment)) +
-      sumItem('New DSR', pct(d.dsr, DP)) +
-      sumItem('NDI (normal)', fmt(d.ndi)) +
-      '</div>' +
-      '<div class="rep-dec-final"><span>Stress NDI (v2) ' + fmt(d.stressNdiV2) + '</span></div>';
-    return section(d.multi ? 'Combined Decision' : 'Application Summary', extra + summary);
+    /* Single and combined totals render in the footer band instead. */
+    return '';
   }
 
   /* ---------------- build ---------------- */
@@ -658,11 +661,13 @@ App.buildPrintReport = function () {
       return;
     }
 
+    var footerBand = pricingTab ? '' : summaryBandHtml(App.combinedDecisionData(mode));
     host.innerHTML = shellHtml(mode,
       pricingTab
         ? ('<div class="rep-quote">' + bbaSheetHtml(pricingTab) + '</div>')
         : (applicantHtml() + commitmentsHtml() + incomeHtml() +
-           productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)));
+           productsHtml(mode) + stressHtml(mode) + decisionHtml(mode)),
+      footerBand);
   };
 
   App.printReport = function () {

@@ -798,6 +798,7 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
   .rep-shell > tfoot { display: table-footer-group; }
   .rep-shell > thead > tr > td { padding: 12mm 0 0; vertical-align: top; }
   .rep-shell > tfoot > tr > td { height: 24mm; padding: 0; }
+  .rep-shell > tfoot > tr > td.rep-foot-room { height: 36mm; }
   .rep-shell > tbody > tr > td { padding: 0; vertical-align: top; }
 
   /* header */
@@ -933,6 +934,25 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     font-size: 7.5px; line-height: 1.5; color: #000000; text-align: center;
     background: #fff;
   }
+
+  .rep-foot-summary {
+    display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 12px;
+    border-top: 1px solid #111111; border-bottom: 1px solid #111111;
+    padding: 3px 0 4px; margin-bottom: 3px;
+    text-align: left;
+  }
+  .rep-foot-summary span { text-align: left; }
+  .rep-foot-summary .rep-fs-title {
+    font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+    font-size: 7.5px;
+  }
+  .rep-foot-summary .rep-fs-part { font-size: 7px; color: #333333; }
+  .rep-foot-summary span i {
+    display: block; font-style: normal; font-size: 6.5px; color: #555555;
+    text-transform: uppercase; letter-spacing: .05em;
+  }
+  .rep-foot-summary span b { font-size: 9.5px; }
+  .rep-foot-legal { text-align: center; }
 
 }
 
