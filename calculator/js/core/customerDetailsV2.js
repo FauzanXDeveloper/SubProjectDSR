@@ -307,11 +307,16 @@
   /* ---------------- Experian identity guard ---------------- */
 
   /* Returns a mismatch description when the report is not the same person. */
-  function validateExperian(result) {
+  function validateExperianInfo(result) {
     var c = App.state.customer;
-    if (!c.fromAppForm || !c.appForm) return '';
-    if (!App.identityMismatch) return '';
-    return App.identityMismatch(result.name, result.icNumber, c.name, c.ic);
+    if (!c.fromAppForm || !c.appForm) return null;
+    if (!App.identityMatchInfo) return null;
+    return App.identityMatchInfo(result.name, result.icNumber, c.name, c.ic);
+  }
+
+  function validateExperian(result) {
+    var info = validateExperianInfo(result);
+    return info && !info.ok ? info.reason : '';
   }
 
   App.customerDetailsV2 = {
@@ -319,6 +324,7 @@
     bind: bind,
     handleFiles: handleFiles,
     validateExperian: validateExperian,
+    validateExperianInfo: validateExperianInfo,
     natureFromForm: natureFromForm,
     householdFromDependants: householdFromDependants,
     workplaceFromForm: workplaceFromForm,

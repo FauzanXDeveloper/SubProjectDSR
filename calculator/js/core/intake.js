@@ -14,31 +14,68 @@
   }
   function el(id) { return document.getElementById(id); }
 
-  function identityMismatch(epfName, epfIC, expName, expIC) {
-    function normName(v) { return String(v || '').toUpperCase().replace(/[^A-Z]/g, ''); }
+  /*
+    Identity rule: name OR IC is enough. Names are compared with punctuation
+    removed, so "A/L", "MOHD." and "NUR'AIN" match their plain spellings. A
+    placeholder IC (birth date + 000000) matches on the first six digits.
+    When only one of the two matches, the caller shows a small note instead of
+    rejecting the document.
+  */
+  function identityMatchInfo(epfName, epfIC, expName, expIC) {
+    function normName(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
     function normIC(v) { return String(v || '').replace(/\D/g, ''); }
-    var reasons = [];
+
     var eIC = normIC(epfIC), xIC = normIC(expIC);
-    var ePartial = eIC.slice(-6) === '000000';
-    var xPartial = xIC.slice(-6) === '000000';
-    if (eIC && xIC) {
-      if (ePartial || xPartial) {
-        if (eIC.slice(0, 6) !== xIC.slice(0, 6)) {
-          reasons.push('Date of birth: statement ' + E.formatIC(epfIC) +
-            '  vs  report ' + E.formatIC(expIC));
-        }
-      } else if (eIC !== xIC) {
-        reasons.push('IC: statement ' + E.formatIC(epfIC) + '  vs  report ' + E.formatIC(expIC));
-      }
-    }
     var eN = normName(epfName), xN = normName(expName);
 
-    if (eN && xN && eN.indexOf(xN) === -1 && xN.indexOf(eN) === -1) {
-      reasons.push('Name: statement "' + epfName + '"  vs  report "' + expName + '"');
+    var icOk = false, icState = 'none';
+    if (eIC && xIC && eIC.length === 12 && xIC.length === 12) {
+      if (eIC.slice(-6) === '000000' || xIC.slice(-6) === '000000') {
+        icOk = eIC.slice(0, 6) === xIC.slice(0, 6);
+        icState = icOk ? 'dob' : 'dob-diff';
+      } else {
+        icOk = eIC === xIC;
+        icState = icOk ? 'match' : 'diff';
+      }
     }
-    return reasons.join('\n');
+
+    var nameOk = false;
+    if (eN && xN) {
+      nameOk = eN === xN ||
+        (eN.length >= 6 && xN.length >= 6 &&
+         (eN.indexOf(xN) !== -1 || xN.indexOf(eN) !== -1));
+    }
+
+    var ok = icOk || nameOk;
+    var reasons = [];
+    if (!icOk) {
+      if (icState === 'dob-diff') {
+        reasons.push('Date of birth: ' + E.formatIC(epfIC) + '  vs  ' + E.formatIC(expIC));
+      } else if (icState === 'diff') {
+        reasons.push('IC: ' + E.formatIC(epfIC) + '  vs  ' + E.formatIC(expIC));
+      }
+    }
+    if (!nameOk && eN && xN) {
+      reasons.push('Name: "' + epfName + '"  vs  "' + expName + '"');
+    }
+
+    var note = '';
+    if (ok && !(icOk && nameOk)) {
+      if (icOk) note = 'Matched on IC - name is spelled differently.';
+      else if (icState === 'none') note = 'Matched on name - no IC on one of the documents.';
+      else if (icState === 'dob-diff') note = 'Matched on name - date of birth differs.';
+      else note = 'Matched on name - IC differs.';
+    }
+
+    return { ok: ok, icOk: icOk, nameOk: nameOk, note: note, reason: reasons.join('\n') };
   }
 
+  function identityMismatch(epfName, epfIC, expName, expIC) {
+    var info = identityMatchInfo(epfName, epfIC, expName, expIC);
+    return info.ok ? '' : info.reason;
+  }
+
+  App.identityMatchInfo = identityMatchInfo;
   App.identityMismatch = identityMismatch;
 
   function rememberEpfHolder(epf, results) {
@@ -50,18 +87,20 @@
   App.rememberEpfHolder = rememberEpfHolder;
 
   function loadedIncomeMismatch(state, expName, expIC) {
-    var reasons = [];
+    var reasons = [], notes = [];
     var epf = state.income.epf || {};
     if (epf.holderName || epf.holderIC) {
-      var m = identityMismatch(epf.holderName, epf.holderIC, expName, expIC);
-      if (m) reasons.push('EPF statement: ' + m.replace(/\n/g, '; '));
+      var i1 = identityMatchInfo(epf.holderName, epf.holderIC, expName, expIC);
+      if (!i1.ok) reasons.push('EPF statement: ' + i1.reason.replace(/\n/g, '; '));
+      else if (i1.note) notes.push('EPF statement: ' + i1.note);
     }
     var ph = state.income.payslipHolder;
     if (ph && (ph.name || ph.ic)) {
-      var m2 = identityMismatch(ph.name, ph.ic, expName, expIC);
-      if (m2) reasons.push('Payslip: ' + m2.replace(/\n/g, '; '));
+      var i2 = identityMatchInfo(ph.name, ph.ic, expName, expIC);
+      if (!i2.ok) reasons.push('Payslip: ' + i2.reason.replace(/\n/g, '; '));
+      else if (i2.note) notes.push('Payslip: ' + i2.note);
     }
-    return reasons.join('\n');
+    return { mismatch: reasons.join('\n'), notes: notes };
   }
   App.loadedIncomeMismatch = loadedIncomeMismatch;
 
@@ -964,10 +1003,14 @@ App.renderCCRIS = function () {
       var res = await E.extractFromExperian(file);
       var s = App.state;
 
-      /* Once an application form is loaded it is the identity reference. */
-      var appFormMismatch = App.customerDetailsV2
-        ? App.customerDetailsV2.validateExperian(res) : '';
-      if (appFormMismatch) {
+      var identityNotes = [];
+
+      /* Name OR IC is enough to accept the report; a single match only adds
+         a small note instead of rejecting it. */
+      var appInfo = App.customerDetailsV2 && App.customerDetailsV2.validateExperianInfo
+        ? App.customerDetailsV2.validateExperianInfo(res) : null;
+      if (appInfo && !appInfo.ok) {
+        var appFormMismatch = appInfo.reason;
         App.modal.alert(
           'The application form on file belongs to a different person:\n\n' +
           appFormMismatch + '\n\nNothing was loaded. Upload the Experian report for ' +
@@ -978,8 +1021,10 @@ App.renderCCRIS = function () {
           '. Nothing was loaded; existing rows are unchanged.');
         return;
       }
+      if (appInfo && appInfo.note) identityNotes.push('Application form: ' + appInfo.note);
 
-      var preMismatch = loadedIncomeMismatch(s, res.name, res.icNumber);
+      var preCheck = loadedIncomeMismatch(s, res.name, res.icNumber);
+      var preMismatch = preCheck.mismatch;
       if (preMismatch) {
         App.modal.alert(
           'The income documents already attached belong to a different person:\n\n' +
@@ -991,6 +1036,7 @@ App.renderCCRIS = function () {
           '. Nothing was loaded; existing rows and income are unchanged.');
         return;
       }
+      (preCheck.notes || []).forEach(function (n) { identityNotes.push(n); });
 
       var found = res.records.length + res.nlciRecords.length;
 
@@ -1013,7 +1059,11 @@ App.renderCCRIS = function () {
 
       App.relinkBtList(s.ccris, s.bt);
       App.renderAll();
-      dzState('dz-experian', '', '');
+      if (identityNotes.length) {
+        dzState('dz-experian', 'success', identityNotes.join(' '));
+      } else {
+        dzState('dz-experian', '', '');
+      }
     } catch (e) {
       dzState('dz-experian', 'error', 'Extraction failed: ' + esc(e.message) +
         ' - you can still key in the CCRIS rows manually below.');
