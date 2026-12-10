@@ -94,8 +94,8 @@
   };
 
   function pfAppResultHtml(r) {
-    var rgLabel = r.riskGrade != null ? r.riskGrade + ' (iScore ' + r.iScore + ')'
-      : (r.iScore ? 'no grade (iScore ' + r.iScore + ')' : 'iScore missing');
+    var rgLabel = r.riskGrade != null ? 'RG' + r.riskGrade
+      : (r.iScore ? 'No grade' : 'iScore missing');
     var rateLabel = r.deviationUsed ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
       : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : 'NA');
     return '<div class="subhead">' + esc(r.name) + ' - result</div>' +
@@ -373,7 +373,7 @@ App.computePF = function () {
 
     var riskEl = el('pf-risk');
     if (riskEl) riskEl.textContent = r.riskGrade != null
-      ? r.riskGrade + '  (iScore ' + App.state.iScore + ')' : '-';
+      ? 'RG' + r.riskGrade : '-';
     var flatEl = el('pf-rate-flat');
     if (flatEl) flatEl.textContent = r.deviationUsed
       ? 'Deviation - ' + (r.rateFrac * 100).toFixed(2) + '%'
@@ -438,8 +438,8 @@ App.computePF = function () {
 
   function pfRateLabels(r) {
     var risk = r.riskGrade != null
-      ? r.riskGrade + ' (iScore ' + r.iScore + ')'
-      : (r.iScore ? 'No grade (iScore ' + r.iScore + ')' : 'iScore missing');
+      ? 'RG' + r.riskGrade
+      : (r.iScore ? 'No grade' : 'iScore missing');
     var rate = r.deviationUsed
       ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
       : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : '-');

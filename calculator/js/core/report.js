@@ -118,7 +118,10 @@ function applicantHtml() {
       ['Type', dash(s.customer.type)],
       ['Segment', dash(s.customer.segment)],
       ['Class', dash(s.customer.cardType)],
-      ['iScore', dash(s.iScore)],
+      ['Risk Grade', (function () {
+        var g = E.riskGradeFromIScore(s.iScore);
+        return g != null ? 'RG' + g : '-';
+      })()],
       ['Report Date', dash(s.reportDate)],
       ['Income Source', basis],
       ['Nature of Employment', dash(v2 && s.customer.natureOfEmployment

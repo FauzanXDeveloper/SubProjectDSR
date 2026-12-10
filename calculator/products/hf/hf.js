@@ -136,7 +136,7 @@ function hfJointCCRISRows(a, k) {
       '<div class="field"><label>Customer Name</label><span class="readonly-val" id="hfj-name-' + k + '">' + (esc(a.name) || '-') + '</span></div>' +
       '<div class="field"><label>IC / Passport Number</label><span class="readonly-val" id="hfj-ic-' + k + '">' + (esc(E.formatIC(a.ic)) || '-') + '</span></div>' +
       '<div class="field"><label>Age (derived from IC)</label><span class="readonly-val" id="hfj-age-' + k + '">-</span></div>' +
-      '<div class="field"><label>Experian iScore</label><span class="readonly-val" id="hfj-iscore-' + k + '">' + (esc(a.iScore) || '-') + '</span></div>' +
+      '<div class="field"><label>Risk Grade</label><span class="readonly-val" id="hfj-iscore-' + k + '">' + (E.riskGradeFromIScore(a.iScore) != null ? 'RG' + E.riskGradeFromIScore(a.iScore) : '-') + '</span></div>' +
       '</div>' +
       '<div class="dropzone" id="dz-hfj-' + k + '">' +
       '<div class="dz-title">Experian report</div>' +
@@ -1109,7 +1109,10 @@ App.computeHF = function () {
       }
       var nameEl = el('hfj-name-' + k); if (nameEl) nameEl.textContent = a.name || '-';
       var icEl = el('hfj-ic-' + k); if (icEl) icEl.textContent = E.formatIC(a.ic) || '-';
-      var isEl = el('hfj-iscore-' + k); if (isEl) isEl.textContent = (a.iScore || a.iScore === 0) ? a.iScore : '-';
+      var isEl = el('hfj-iscore-' + k); if (isEl) {
+        var rg = E.riskGradeFromIScore(a.iScore);
+        isEl.textContent = rg != null ? 'RG' + rg : '-';
+      }
       var ageCell = el('hfj-age-' + k);
       if (ageCell) {
         var age = E.calculateAgeFromIC(a.ic);

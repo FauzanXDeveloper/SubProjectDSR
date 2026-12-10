@@ -155,6 +155,12 @@
         m.socso = soc > 0 ? String(Math.round(soc * 100) / 100) : '';
         m.socsoAuto = true;
       }
+      if (m.epfAuto !== false) {
+        /* EPF employee share: 11% of the month's wages. */
+        var epf = Math.round(gross * 0.11 * 100) / 100;
+        m.epf = epf > 0 ? String(epf) : '';
+        m.epfAuto = true;
+      }
     });
   };
 
@@ -234,6 +240,12 @@
   });
 
   /* ---------------- customer details ---------------- */
+/* The Step A box shows the risk grade; focusing it reveals the iScore. */
+  function riskGradeText() {
+    var g = E.riskGradeFromIScore(App.state.iScore);
+    return g != null ? 'RG' + g : '';
+  }
+
 App.renderCustomer = function () {
     var c = App.state.customer;
 
@@ -292,11 +304,11 @@ App.renderCustomer = function () {
         '<option' + (c.type === 'BIZMAN' ? ' selected' : '') + '>BIZMAN</option></select></div>') +
       '<div class="field"><label>Report Date</label>' +
       '<span class="readonly-val" id="cust-reportdate">' + esc(App.state.reportDate || '-') + '</span></div>' +
-      '<div class="field"><label>Experian iScore</label>' +
+      '<div class="field"><label title="From the Experian report - click the box to key the iScore">Risk Grade</label>' +
 
       '<input class="' + (iscoreLocked ? 'readonly' : 'editable') + '" id="cust-iscore" type="text" inputmode="numeric"' +
         (iscoreLocked ? ' disabled title="From the Experian report - clear the report to edit"' : '') +
-        ' value="' + esc(App.state.iScore) + '"></div>' +
+        ' placeholder="iScore" value="' + esc(riskGradeText()) + '"></div>' +
       '<div class="field"><label>Customer Class</label>' +
       '<span class="readonly-val" id="cust-cardtype">' + esc(c.cardType) + '</span></div>' +
       lastField +
@@ -316,10 +328,18 @@ App.renderCustomer = function () {
       App.refreshOutputs();
     };
     var iscoreInp = el('cust-iscore');
-    if (iscoreInp) iscoreInp.oninput = function () {
-      App.state.iScore = this.value;
-      App.refreshOutputs();
-    };
+    if (iscoreInp) {
+      iscoreInp.onfocus = function () {
+        this.value = String(App.state.iScore == null ? '' : App.state.iScore);
+      };
+      iscoreInp.onblur = function () {
+        this.value = riskGradeText();
+      };
+      iscoreInp.oninput = function () {
+        App.state.iScore = this.value;
+        App.refreshOutputs();
+      };
+    }
     var ctypeSel = el('cust-type');
     if (ctypeSel) ctypeSel.onchange = function () {
       App.state.customer.type = this.value;
@@ -1484,6 +1504,8 @@ App.renderCCRIS = function () {
         s.income.manualMonths[i].pcbAuto = String(ev.target.value).trim() === '';
       } else if (ev.target.dataset.mf === 'socso') {
         s.income.manualMonths[i].socsoAuto = String(ev.target.value).trim() === '';
+      } else if (ev.target.dataset.mf === 'epf') {
+        s.income.manualMonths[i].epfAuto = String(ev.target.value).trim() === '';
       }
 
       if (s.income.source === 'DOC' && s.income.sourceMode === 'MANUAL' && App.incomeEditMode) {
@@ -1747,7 +1769,7 @@ App.renderCCRIS = function () {
           commission: strVal(d.commission), ot: strVal(d.ot),
           epf: strVal(d.epf), pcb: strVal(d.pcb), socso: strVal(num(d.socso) + num(d.eis)),
           otherDeduction: strVal(d.otherDeduction), edited: false,
-          pcbAuto: false, socsoAuto: false
+          pcbAuto: false, socsoAuto: false, epfAuto: false
         };
 
         months[j].orig = {};
@@ -1857,9 +1879,10 @@ App.renderCCRIS = function () {
     if (s.customer.type !== 'BIZMAN' && s.income.normalMode === 'MANUAL') {
       (s.income.manualMonths || []).forEach(function (m, i) {
         if (!m) return;
-        ['pcb', 'socso'].forEach(function (f) {
+        ['pcb', 'socso', 'epf'].forEach(function (f) {
           if (f === 'pcb' && m.pcbAuto === false) return;
           if (f === 'socso' && m.socsoAuto === false) return;
+          if (f === 'epf' && m.epfAuto === false) return;
           var inp = document.querySelector(
             '#income-manual-tbody tr[data-mi="' + i + '"] input[data-mf="' + f + '"]');
           if (!inp || document.activeElement === inp) return;
