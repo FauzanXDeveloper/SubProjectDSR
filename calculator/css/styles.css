@@ -7,7 +7,7 @@
   --accent: #9E2B25;
   --gold: #C89B3C;
   --gold-soft: #F5ECD7;
-  --bg: #F6F7F9;
+  --bg: #F3F7FD;
   --panel: #FFFFFF;
   --border: #E2E7EE;
   --card-line: #E2E7EE;
@@ -28,12 +28,14 @@
   --warn-soft: #FBF3DD;
   --sidebar-w: 236px;
   --radius: 8px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, Arial, sans-serif;
+  font-family: var(--font-ui);
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -278,6 +280,23 @@ input:focus, select:focus, textarea:focus {
   outline: none;
 }
 input[type="number"] { font-variant-numeric: tabular-nums; }
+
+/* Uniform digits so decimal points line up. */
+input, select, .tbl td.num, .tbl td.total-row td,
+.rep-dl-item dd, .tile .t-value, .inc-card b, .rep-total td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Money input: RM inside the box, amount right aligned. */
+.money-input { position: relative; }
+.money-input > .cur {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+  color: var(--muted); pointer-events: none;
+}
+.money-input > input {
+  padding-left: 36px; padding-right: 10px; text-align: right;
+}
 
 input, select { text-align: center; }
 input.editable, select.editable, td.editable input, td.editable select {
@@ -838,7 +857,10 @@ table.tbl input.edited:disabled, table.tbl select.edited:disabled {
     background: #F2F2F2; font-size: 8.5px; text-transform: uppercase;
     letter-spacing: .04em; font-weight: 700;
   }
-  .rep-sheet td.l, .rep-sheet th.l { width: 6%; text-align: center; font-size: 8.5px; text-transform: uppercase; }
+  .rep-sheet td.l, .rep-sheet th.l {
+    width: 6%; text-align: center; font-size: 8.5px; text-transform: uppercase;
+    font-family: var(--font-mono);
+  }
   .rep-sheet td.lbl, .rep-sheet th.lbl { text-align: left; }
   .rep-sheet td.rm, .rep-sheet th.rm { width: 7%; text-align: left; font-size: 8.5px; }
   .rep-sheet td.val, .rep-sheet th.val {

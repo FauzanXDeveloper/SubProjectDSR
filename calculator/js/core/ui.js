@@ -68,10 +68,17 @@
 
     var shownValue = inputKind ? CalculatorApp.fmtInput(value, inputKind) : value;
 
-    return '<div class="field"><label>' + label + '</label>' +
-      '<input class="editable" type="text"' +
+    var inputHtml = '<input class="editable" type="text"' +
       (inputKind ? ' inputmode="decimal" data-fmt="' + inputKind + '"' : '') +
-      ' id="' + inputId + '" value="' + escapeHtml(shownValue) + '"></div>';
+      (inputKind === 'money' ? ' placeholder="0.00"' : '') +
+      ' id="' + inputId + '" value="' + escapeHtml(shownValue) + '">';
+
+    /* Money fields carry an "RM" prefix inside the box, amount right aligned. */
+    if (inputKind === 'money') {
+      inputHtml = '<div class="money-input"><span class="cur">RM</span>' + inputHtml + '</div>';
+    }
+
+    return '<div class="field"><label>' + label + '</label>' + inputHtml + '</div>';
   }
 
   function bindNumberInput(inputId, targetObject, propertyName) {

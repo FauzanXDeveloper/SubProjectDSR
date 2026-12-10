@@ -129,6 +129,23 @@
     document.getElementById('combined-panel').style.display = intakeIsReady ? '' : 'none';
   };
 
+  /* Add the RM prefix to money inputs built outside the shared field helper. */
+  CalculatorApp.decorateMoneyFields = function (root) {
+    var scope = root || document;
+    var inputs = scope.querySelectorAll('.field > input[data-fmt="money"]');
+    Array.prototype.forEach.call(inputs, function (input) {
+      var wrap = document.createElement('div');
+      wrap.className = 'money-input';
+      var cur = document.createElement('span');
+      cur.className = 'cur';
+      cur.textContent = 'RM';
+      if (!input.placeholder) input.placeholder = '0.00';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(cur);
+      wrap.appendChild(input);
+    });
+  };
+
   CalculatorApp.refreshOutputs = function () {
 
     if (CalculatorApp.syncBtLinks) {
@@ -158,6 +175,8 @@
     } else {
       document.getElementById('combined-panel').innerHTML = '';
     }
+
+    CalculatorApp.decorateMoneyFields();
   };
 
   CalculatorApp.renderAll = function () {
