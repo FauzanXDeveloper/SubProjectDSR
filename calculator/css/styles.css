@@ -176,14 +176,25 @@ body.auth-locked .layout { display: none !important; }
 
 .main { flex: 1; padding: 22px 30px 70px; min-width: 0; }
 .topbar {
-  display: flex; align-items: baseline; justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between;
   margin-bottom: 18px; gap: 12px; flex-wrap: wrap;
 }
 .topbar h1 {
   font-size: 21px; margin: 0; color: var(--dark);
   font-weight: 650; letter-spacing: -0.01em;
 }
-.topbar .date { color: var(--muted); font-size: 12px; }
+.topbar .date {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px 5px 10px; border-radius: 999px;
+  background: var(--readonly); border: 1px solid var(--readonly-border);
+  color: var(--dark); font-size: 12px; white-space: nowrap;
+}
+.topbar .date .date-ico { color: var(--primary); flex-shrink: 0; }
+.topbar .date .d-label {
+  font-size: 9px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted);
+}
+.topbar .date .d-value { font-weight: 650; letter-spacing: .01em; }
 .hamburger {
   display: none;
   background: var(--dark); color: #fff; border: none; border-radius: 6px;

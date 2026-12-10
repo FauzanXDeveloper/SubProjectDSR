@@ -491,13 +491,18 @@ function getModeFileSuffix(mode) {
     CalculatorApp.modes = buildModes();
     CalculatorApp.mode = getModeFromHash();
 
-    document.getElementById('today-date').textContent = 'Date: ' +
-      new Date(CalculatorApp.today() + 'T00:00:00Z').toLocaleDateString('en-MY', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
+    var todayText = new Date(CalculatorApp.today() + 'T00:00:00Z').toLocaleDateString('en-MY', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC'
+    });
+    document.getElementById('today-date').innerHTML =
+      '<svg class="date-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" ' +
+      'width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>' +
+      '<span class="d-label">Date</span>' +
+      '<span class="d-value">' + todayText + '</span>';
 
     mountProductPanels();
     buildNavigation();
