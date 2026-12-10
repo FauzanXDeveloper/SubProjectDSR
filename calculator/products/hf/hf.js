@@ -1180,7 +1180,6 @@ App.computeHF = function () {
       dsr: r.newDSR,
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
-        { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
         { label: 'Existing Commitment', value: fmt(r.grandTotal) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
         { label: 'NDI', value: fmt(ndi), cls: ndi > 0 ? 'good' : 'accent' },
@@ -1450,7 +1449,6 @@ App.computeHF = function () {
       dsr: r.newDSR,
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
-        { label: 'Monthly CTF Installment', value: fmt(r.ctf) },
         { label: 'Existing Commitment', value: fmt(r.grandTotal) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
         { label: 'NDI', value: fmt(ndi), cls: ndi > 0 ? 'good' : 'accent' },
