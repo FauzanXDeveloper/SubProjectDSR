@@ -879,7 +879,6 @@ App.renderHF = function () {
       finGrid =
         '<div class="grid c3">' +
         field('Property Value', 'hoa-prop', ho.propertyValue) +
-        field('Monthly CTF Installment', 'hf-ctf', h.ctf) +
         '</div>' +
         '<div class="subhead">Term Financing 1</div><div class="grid c4">' + termGrid(ho.t1, 'hoa1') + '</div>' +
         '<div class="subhead">Term Financing 2</div><div class="grid c4">' + termGrid(ho.t2, 'hoa2', true) + '</div>';
@@ -894,7 +893,6 @@ App.renderHF = function () {
         hfTenureField('Financing Tenure (Years)', 'hf-tenure', h.tenureYears) +
         field('SBR (%)', 'hf-sbr', h.sbrPct, { step: '0.01' }) +
         field('Spread on SBR (%)', 'hf-spread', h.spreadPct, { step: '0.01' }) +
-        field('Monthly CTF Installment', 'hf-ctf', h.ctf) +
         '</div>';
     }
 
@@ -918,7 +916,7 @@ App.renderHF = function () {
       App.bindDropzone('dz-bba-json', 'file-bba-json', handleBbaQuote, false);
     }
     if (h.product === 'HOME ONE ACCOUNT') {
-      bindNum('hoa-prop', h.hoa, 'propertyValue'); bindNum('hf-ctf', h, 'ctf');
+      bindNum('hoa-prop', h.hoa, 'propertyValue');
       [['hoa1', h.hoa.t1], ['hoa2', h.hoa.t2]].forEach(function (p) {
         bindNum(p[0] + '-fin', p[1], 'financing'); bindNum(p[0] + '-ren', p[1], 'renovation');
         bindNum(p[0] + '-mrtt', p[1], 'mrtt');
@@ -951,7 +949,6 @@ App.renderHF = function () {
       bindNum('hf-mrtt', h, 'mrtt'); bindNum('hf-val', h, 'valuation');
       bindNum('hf-legal', h, 'legal'); bindTenureSelect('hf-tenure', h, 'tenureYears');
       bindNum('hf-sbr', h, 'sbrPct'); bindNum('hf-spread', h, 'spreadPct');
-      bindNum('hf-ctf', h, 'ctf');
     }
   };
 
