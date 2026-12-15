@@ -4,21 +4,12 @@ Calculator only: no maker/checker, no admin, no server, nothing stored in the br
 
 ## Use
 
-Double-click `index.html`. Sign in with a user from `data/users.js`.
-
-Before the first run, copy the template and edit it (the real file is **not**
-committed, because this repository is public and it holds working passwords):
-
-```
-copy data\users.example.js data\users.js
-```
-
-If the file is missing the login screen says so and sign-in stays disabled.
+Double-click `index.html`. It opens straight to the calculator (no sign-in).
 
 - **Export case (JSON)** saves the current case to a `.json` file you can send to a colleague.
 - **Import case (JSON)** loads a case file back in.
 - **Print / Export PDF** prints the evaluation report (choose "Save as PDF" in the print dialog).
-- Closing or refreshing the page signs you out and clears the case. Export first if you want to keep it.
+- Closing or refreshing the page clears the case. Export first if you want to keep it.
 
 ### Payslip import
 
@@ -50,14 +41,13 @@ Payslip parser regression fixtures (from the project root): `node tests/payslip-
 ## Layout
 
 ```
-index.html              the page (login, sidebar, shared intake, product panels)
-data/users.js           hard-coded users (username, password, name, staffId)
+index.html              the page (sidebar, shared intake, product panels)
 data/ndiPricing.js      NDI pricing table
 js/products.js          THE PRODUCT LIST - one line per product folder
 products/pf/pf.js       Personal Financing  (formulas + screen)
 products/hf/hf.js       Home Financing      (formulas + screen)
 products/cc/cc.js       Credit Card         (formulas + screen)
-js/core/                shared: intake, state, report, decision summary, app shell, login
+js/core/                shared: intake, state, report, decision summary, app shell
 js/engine/              calculation functions - copied unchanged from the original build
 css/, public/, vendor/  styles, logos and card images, pdf.js
 ```
@@ -69,7 +59,6 @@ css/, public/, vendor/  styles, logos and card images, pdf.js
 
 ## Notes
 
-- Passwords in `data/users.js` are plain text. Anyone who can open the folder can read them.
 - Exported case files contain customer data (name, IC, CCRIS, income). Store and share them the way you would any customer document.
 
 ## Application form formats

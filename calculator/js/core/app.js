@@ -249,13 +249,11 @@ function getModeFileSuffix(mode) {
   }
 
   CalculatorApp.exportCase = function () {
-    var currentUser = window.Auth && Auth.current();
-
     var caseFile = {
       format: CASE_FILE_FORMAT,
       version: CASE_FILE_VERSION,
       exportedAt: new Date().toISOString(),
-      exportedBy: currentUser ? currentUser.name : '',
+      exportedBy: '',
       mode: CalculatorApp.mode,
       state: CalculatorApp.state
     };
@@ -479,14 +477,6 @@ function getModeFileSuffix(mode) {
     }
   };
 
-  CalculatorApp.logout = function () {
-    Auth.logout();
-    resetEditModes();
-    CalculatorApp.resetState();
-    CalculatorApp.renderAll();
-    Auth.showGate();
-  };
-
   function init() {
     CalculatorApp.modes = buildModes();
     CalculatorApp.mode = getModeFromHash();
@@ -628,11 +618,6 @@ function getModeFileSuffix(mode) {
           CalculatorApp.renderAll();
         }
       });
-    });
-
-    document.getElementById('calc-logout').addEventListener('click', function (event) {
-      event.preventDefault();
-      CalculatorApp.logout();
     });
 
     CalculatorApp.renderAll();
