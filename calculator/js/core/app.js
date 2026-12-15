@@ -248,6 +248,72 @@ function getModeFileSuffix(mode) {
     return prefix + modeParts.join('+');
   }
 
+  function isEmbeddedFrame() {
+    try { return window.self !== window.top; } catch (error) { return true; }
+  }
+
+  /* Export dialog used when the page runs inside an iframe (SharePoint web
+     part): the browser blocks file downloads from a sandboxed frame, so the
+     JSON can be copied instead. */
+  function showExportDialog(jsonText, fileName, tryDownload) {
+    var previous = document.getElementById('export-dialog');
+    if (previous) previous.remove();
+
+    var wrap = document.createElement('div');
+    wrap.id = 'export-dialog';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;' +
+      'align-items:center;justify-content:center;padding:16px;background:rgba(10,18,30,.55);' +
+      'font-family:inherit;';
+    wrap.innerHTML =
+      '<div style="background:var(--panel,#fff);color:var(--text,#111);width:min(760px,100%);' +
+        'max-height:88vh;display:flex;flex-direction:column;border-radius:12px;padding:16px;' +
+        'box-shadow:0 24px 60px rgba(0,0,0,.35);border:1px solid var(--border,#ddd);">' +
+        '<div style="font-weight:700;font-size:15px;margin-bottom:4px">Export case (JSON)</div>' +
+        '<div style="font-size:12px;color:var(--muted,#555);margin-bottom:10px">' +
+          'This page is inside a SharePoint frame, which blocks file downloads. ' +
+          'Use <b>Copy JSON</b> and paste it into a text file (e.g. ' + fileName.replace(/[<>&]/g, '') +
+          '), or open the calculator file directly in its own tab to download.</div>' +
+        '<textarea id="export-dialog-text" readonly spellcheck="false" style="width:100%;flex:1;' +
+          'min-height:240px;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.4;' +
+          'padding:8px;border:1px solid var(--border,#ccc);border-radius:8px;' +
+          'background:var(--editable,#fff);color:inherit;resize:vertical;"></textarea>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px;">' +
+          '<button id="export-dialog-download" class="btn small secondary" type="button">Try download</button>' +
+          '<button id="export-dialog-copy" class="btn small" type="button">Copy JSON</button>' +
+          '<button id="export-dialog-close" class="btn small secondary" type="button">Close</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(wrap);
+    var textArea = document.getElementById('export-dialog-text');
+    textArea.value = jsonText;
+    setTimeout(function () { try { textArea.focus(); textArea.select(); } catch (error) {  } }, 60);
+
+    function copyText() {
+      textArea.focus();
+      textArea.select();
+      var copied = false;
+      try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
+      if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(jsonText).then(function () {
+          document.getElementById('export-dialog-copy').textContent = 'Copied';
+        }, function () {
+          document.getElementById('export-dialog-copy').textContent = 'Select the text and press Ctrl+C';
+        });
+        return;
+      }
+      document.getElementById('export-dialog-copy').textContent = copied ? 'Copied' : 'Select the text and press Ctrl+C';
+    }
+
+    document.getElementById('export-dialog-copy').onclick = copyText;
+    document.getElementById('export-dialog-download').onclick = function () {
+      if (tryDownload) tryDownload();
+    };
+    document.getElementById('export-dialog-close').onclick = function () { wrap.remove(); };
+  }
+
   CalculatorApp.exportCase = function () {
     var caseFile = {
       format: CASE_FILE_FORMAT,
@@ -265,20 +331,29 @@ function getModeFileSuffix(mode) {
 
     var fileName = 'DSR_' + (customerName || 'case') + '_' +
       getModeFileSuffix(CalculatorApp.mode) + '.json';
+    var jsonText = JSON.stringify(caseFile, null, 2);
 
-    var fileBlob = new Blob([JSON.stringify(caseFile, null, 2)], { type: 'application/json' });
-    var fileUrl = URL.createObjectURL(fileBlob);
-    var downloadLink = document.createElement('a');
+    function download() {
+      var fileBlob = new Blob([jsonText], { type: 'application/json' });
+      var fileUrl = URL.createObjectURL(fileBlob);
+      var downloadLink = document.createElement('a');
+      downloadLink.href = fileUrl;
+      downloadLink.download = fileName;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(fileUrl);
+        downloadLink.remove();
+      }, 1000);
+    }
 
-    downloadLink.href = fileUrl;
-    downloadLink.download = fileName;
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
+    /* Embedded in a SharePoint page: downloads are blocked by the frame. */
+    if (isEmbeddedFrame()) {
+      showExportDialog(jsonText, fileName, download);
+      return;
+    }
 
-    setTimeout(function () {
-      URL.revokeObjectURL(fileUrl);
-      downloadLink.remove();
-    }, 1000);
+    download();
   };
 
   function caseNum(v) {

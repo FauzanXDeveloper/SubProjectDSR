@@ -697,6 +697,42 @@ App.buildPrintReport = function () {
   App.printReport = function () {
     App.buildPrintReport();
 
+    /* Inside a SharePoint frame window.print() is blocked: open the report in
+       its own window and print from there. */
+    var embedded = false;
+    try { embedded = window.self !== window.top; } catch (error) { embedded = true; }
+
+    if (embedded) {
+      var host = document.getElementById('print-report');
+      var popup = null;
+      try { popup = window.open('', '_blank'); } catch (error) { popup = null; }
+      if (!popup) {
+        App.modal.alert('Printing is blocked inside the SharePoint frame. Open the calculator file directly ' +
+          'in its own tab to print / save as PDF.', { type: 'info', title: 'Print blocked' });
+        return;
+      }
+      var styles = '';
+      Array.prototype.forEach.call(document.querySelectorAll('style, link[rel="stylesheet"]'), function (node) {
+        if (node.tagName === 'STYLE') {
+          styles += node.outerHTML;
+        } else if (node.tagName === 'LINK') {
+          var copy = node.cloneNode(true);
+          copy.href = new URL(node.getAttribute('href'), window.location.href).href;
+          styles += copy.outerHTML;
+        }
+      });
+      popup.document.open();
+      popup.document.write('<!DOCTYPE html><html><head><meta charset="utf-8">' +
+        '<title>Financing &amp; DSR Evaluation Report</title>' + styles +
+        '</head><body><div id="print-report">' + (host ? host.innerHTML : '') + '</div></body></html>');
+      popup.document.close();
+      popup.focus();
+      setTimeout(function () {
+        try { popup.print(); } catch (error) {  }
+      }, 500);
+      return;
+    }
+
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () { window.print(); });
     });
