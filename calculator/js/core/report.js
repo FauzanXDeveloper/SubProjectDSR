@@ -694,37 +694,93 @@ App.buildPrintReport = function () {
       footerBand);
   };
 
+  function collectReportStyles() {
+    var styles = '';
+    Array.prototype.forEach.call(document.querySelectorAll('style, link[rel="stylesheet"]'), function (node) {
+      if (node.tagName === 'STYLE') {
+        styles += node.outerHTML;
+      } else if (node.tagName === 'LINK') {
+        var copy = node.cloneNode(true);
+        copy.href = new URL(node.getAttribute('href'), window.location.href).href;
+        styles += copy.outerHTML;
+      }
+    });
+    return styles;
+  }
+
+  /* SharePoint frames block window.print() and pop-ups: show the report in an
+     in-app preview (isolated iframe so the print stylesheet can be reused). */
+  function openReportPreview(reportHtml, styles) {
+    var old = document.getElementById('report-preview');
+    if (old) old.remove();
+
+    var screenRules = '';
+    Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+      try {
+        Array.prototype.forEach.call(sheet.cssRules, function (rule) {
+          if (rule.type === CSSRule.MEDIA_RULE && /print/i.test(rule.conditionText)) {
+            Array.prototype.forEach.call(rule.cssRules, function (inner) {
+              if (inner.type !== CSSRule.PAGE_RULE) screenRules += inner.cssText + '\n';
+            });
+          }
+        });
+      } catch (error) {  }
+    });
+
+    var overlay = document.createElement('div');
+    overlay.id = 'report-preview';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;' +
+      'display:flex;flex-direction:column;font-family:inherit;';
+
+    var bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between;' +
+      'padding:8px 12px;background:#0E1826;color:#fff;font-size:12px;line-height:1.4;flex:0 0 auto;';
+    bar.innerHTML = '<div><b>Report preview.</b> SharePoint blocks printing and pop-ups inside this embedded ' +
+      'view. Open the calculator file directly in its own tab to save it as PDF.</div>' +
+      '<div style="display:flex;gap:8px;flex:0 0 auto">' +
+      '<button id="report-preview-print" class="btn small" type="button">Print</button>' +
+      '<button id="report-preview-close" class="btn small secondary" type="button">Close</button></div>';
+    overlay.appendChild(bar);
+
+    var frame = document.createElement('iframe');
+    frame.style.cssText = 'flex:1;width:100%;border:0;background:#fff;';
+    overlay.appendChild(frame);
+    document.body.appendChild(overlay);
+
+    frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Financing &amp; DSR Evaluation Report</title>' +
+      styles + '<style>' + screenRules + '\n#print-report{display:block !important;padding:0 14mm;background:#fff;}' +
+      'html,body{margin:0;padding:0;background:#fff;}</style></head>' +
+      '<body><div id="print-report">' + reportHtml + '</div></body></html>';
+
+    overlay.querySelector('#report-preview-close').onclick = function () { overlay.remove(); };
+    overlay.querySelector('#report-preview-print').onclick = function () {
+      try { window.print(); } catch (error) {  }
+    };
+  }
+
   App.printReport = function () {
     App.buildPrintReport();
 
     /* Inside a SharePoint frame window.print() is blocked: open the report in
-       its own window and print from there. */
+       its own window and print from there; if pop-ups are blocked too, show
+       the report in an in-app preview. */
     var embedded = false;
     try { embedded = window.self !== window.top; } catch (error) { embedded = true; }
 
     if (embedded) {
       var host = document.getElementById('print-report');
+      var reportHtml = host ? host.innerHTML : '';
+      var styles = collectReportStyles();
       var popup = null;
       try { popup = window.open('', '_blank'); } catch (error) { popup = null; }
       if (!popup) {
-        App.modal.alert('Printing is blocked inside the SharePoint frame. Open the calculator file directly ' +
-          'in its own tab to print / save as PDF.', { type: 'info', title: 'Print blocked' });
+        openReportPreview(reportHtml, styles);
         return;
       }
-      var styles = '';
-      Array.prototype.forEach.call(document.querySelectorAll('style, link[rel="stylesheet"]'), function (node) {
-        if (node.tagName === 'STYLE') {
-          styles += node.outerHTML;
-        } else if (node.tagName === 'LINK') {
-          var copy = node.cloneNode(true);
-          copy.href = new URL(node.getAttribute('href'), window.location.href).href;
-          styles += copy.outerHTML;
-        }
-      });
       popup.document.open();
       popup.document.write('<!DOCTYPE html><html><head><meta charset="utf-8">' +
         '<title>Financing &amp; DSR Evaluation Report</title>' + styles +
-        '</head><body><div id="print-report">' + (host ? host.innerHTML : '') + '</div></body></html>');
+        '</head><body><div id="print-report">' + reportHtml + '</div></body></html>');
       popup.document.close();
       popup.focus();
       setTimeout(function () {

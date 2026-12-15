@@ -273,14 +273,13 @@ function getModeFileSuffix(mode) {
         '<div style="font-weight:700;font-size:15px;margin-bottom:4px">Export case (JSON)</div>' +
         '<div style="font-size:12px;color:var(--muted,#555);margin-bottom:10px">' +
           'This page is inside a SharePoint frame, which blocks file downloads. ' +
-          'Use <b>Copy JSON</b> and paste it into a text file (e.g. ' + fileName.replace(/[<>&]/g, '') +
-          '), or open the calculator file directly in its own tab to download.</div>' +
+          'Click <b>Copy JSON</b> (or press Ctrl + C) and paste it into a text file named <b>' +
+          fileName.replace(/[<>&]/g, '') + '</b>, or open the calculator file directly in its own tab to download.</div>' +
         '<textarea id="export-dialog-text" readonly spellcheck="false" style="width:100%;flex:1;' +
           'min-height:240px;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.4;' +
           'padding:8px;border:1px solid var(--border,#ccc);border-radius:8px;' +
           'background:var(--editable,#fff);color:inherit;resize:vertical;"></textarea>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px;">' +
-          '<button id="export-dialog-download" class="btn small secondary" type="button">Try download</button>' +
           '<button id="export-dialog-copy" class="btn small" type="button">Copy JSON</button>' +
           '<button id="export-dialog-close" class="btn small secondary" type="button">Close</button>' +
         '</div>' +
@@ -308,9 +307,6 @@ function getModeFileSuffix(mode) {
     }
 
     document.getElementById('export-dialog-copy').onclick = copyText;
-    document.getElementById('export-dialog-download').onclick = function () {
-      if (tryDownload) tryDownload();
-    };
     document.getElementById('export-dialog-close').onclick = function () { wrap.remove(); };
   }
 
@@ -696,6 +692,27 @@ function getModeFileSuffix(mode) {
     });
 
     CalculatorApp.renderAll();
+
+    /* Running inside a SharePoint web-part frame: downloads and printing are
+       blocked by SharePoint, so say so up front. */
+    if (isEmbeddedFrame()) {
+      var mainEl = document.querySelector('.main');
+      var topbar = mainEl && mainEl.querySelector('.topbar');
+      if (topbar && !document.getElementById('frame-banner')) {
+        var banner = document.createElement('div');
+        banner.id = 'frame-banner';
+        banner.style.cssText = 'display:flex;gap:10px;align-items:flex-start;justify-content:space-between;' +
+          'padding:8px 12px;margin-bottom:12px;border-radius:10px;' +
+          'border:1px solid var(--readonly-border,#C9DCEE);background:var(--readonly,#EEF4FA);' +
+          'color:var(--dark,#0F2740);font-size:12px;line-height:1.45;';
+        banner.innerHTML = '<div><b>SharePoint frame:</b> SharePoint blocks downloads and printing inside this ' +
+          'embedded view. To save the JSON or PDF, open the calculator file directly in its own tab (from the ' +
+          'library link, not inside a page), or use <b>Copy JSON</b> in the Export dialog.</div>' +
+          '<button type="button" class="btn small secondary" style="flex:0 0 auto" aria-label="Close banner">&times;</button>';
+        banner.querySelector('button').onclick = function () { banner.remove(); };
+        topbar.parentNode.insertBefore(banner, topbar);
+      }
+    }
 
     function getInputSignature() {
       var sectionIds = ['intake-customer', 'intake-ccris', 'intake-income', 'product-panels', 'signoff-panel'];
