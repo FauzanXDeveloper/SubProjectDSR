@@ -78,10 +78,13 @@ html = html.replace('public/alrajhi_logo.png', data_uri('public/alrajhi_logo.png
 html = html.replace("'<div class=\"cc-card\"><img src=\"public/' + c[0] + '\"",
                     "'<div class=\"cc-card\"><img src=\"' + (window.__CC_IMG[c[0]] || '') + '\"")
 
-# ---- 5. PDF worker -> blob URL from an inlined source ----------------------
+# ---- 5. PDF worker -> loaded on the main thread ---------------------------
+# The worker script is inlined as a normal <script>: its UMD wrapper sets
+# globalThis.pdfjsWorker.WorkerMessageHandler, which pdf.js 3.x prefers over
+# creating a Worker. No blob URL / importScripts is used, so PDF import also
+# works inside sandboxed iframes (SharePoint Embed) where blob workers fail.
 worker_src = read('vendor/pdf.worker.min.js')
-worker_json = json.dumps(worker_src).replace('</', '<\\/')
-worker_script = ('<script>window.__PDF_WORKER_SRC = ' + worker_json + ';</script>\n')
+worker_script = '<script>\n/* vendor/pdf.worker.min.js */\n' + esc_script(worker_src) + '\n</script>\n'
 
 marker = '<script>\n/* js/engine/pdfExtractor.js */'
 if marker not in html:
@@ -89,11 +92,7 @@ if marker not in html:
 html = html.replace(marker, worker_script + marker, 1)
 
 old_worker = "pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';"
-new_worker = ("if (!window.__PDF_WORKER_URL) {\n"
-              "      window.__PDF_WORKER_URL = URL.createObjectURL(new Blob(\n"
-              "        [window.__PDF_WORKER_SRC], { type: 'application/javascript' }));\n"
-              "    }\n"
-              "    pdfjsLib.GlobalWorkerOptions.workerSrc = window.__PDF_WORKER_URL;")
+new_worker = "/* single-file build: worker runs on the main thread (window.pdfjsWorker) */"
 if old_worker not in html:
     raise SystemExit('pdf worker line not found')
 html = html.replace(old_worker, new_worker, 1)
