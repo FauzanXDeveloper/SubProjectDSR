@@ -16,8 +16,10 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SRC, 'ARBM-Financing-DS
 
 
 def read(rel):
-    with open(os.path.join(SRC, rel), encoding='utf-8') as f:
-        return f.read()
+    # utf-8-sig drops a leading BOM: a BOM left in the middle of the combined
+    # document (inline <style>) breaks the first CSS rule, losing :root vars.
+    with open(os.path.join(SRC, rel), encoding='utf-8-sig') as f:
+        return f.read().lstrip('\ufeff')
 
 
 def data_uri(rel):
