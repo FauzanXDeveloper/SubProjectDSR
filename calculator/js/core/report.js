@@ -284,6 +284,19 @@ function applicantHtml() {
         ['PF Aggregated (Outstanding)', fmt(res.pfAggregate.totalPF)]
       ], 3) + '</div>';
   }
+  function hfTenureText(res) {
+    var h = App.state.hf;
+    if (res.isHOA) {
+      var t1 = res.term1 && num(res.term1.tenureYears);
+      var t2 = res.term2 && num(res.term2.tenureYears);
+      if (t1 || t2) {
+        return 'Term 1: ' + (t1 ? t1 + ' years' : '-') +
+          ' \u00b7 Term 2: ' + (t2 ? t2 + ' years' : '-');
+      }
+      return '-';
+    }
+    return num(h.tenureYears) ? num(h.tenureYears) + ' years' : '-';
+  }
   function hfBlock(res) {
     var h = App.state.hf;
     var netIncome = (res.income && res.income.netIncome) || 0;
@@ -304,6 +317,7 @@ function applicantHtml() {
       dlGroup([
         { cols: 1, pairs: [
           ['Financing', fmt(res.totalFinancing)],
+          ['Tenure', hfTenureText(res)],
           ['Effective Rate', pct(res.effectiveRate, 2)],
           ['Instalment', fmt(res.instalment)],
           ['NDI', fmt(ndi)]
