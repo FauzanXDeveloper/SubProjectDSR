@@ -199,16 +199,33 @@ function applicantHtml() {
     ], 2);
   }
 
+  function epfIncomeBuildupHtml() {
+    var c = App.computed, inc = c.income || {};
+    var ded = inc.deductions || {};
+    return dl([
+      ['(+) Fixed Income', fmt(inc.fixedIncome)],
+      ['(+) Variable Income (60%)', fmt(inc.variableIncome)],
+      ['(=) Gross Income', fmt(c.grossIncome)],
+      ['(-) EPF + PCB/Zakat', fmt(num(ded.epf) + num(ded.pcb))],
+      ['(-) SOCSO + EIS', fmt(ded.socso || 0)],
+      ['(-) Other deductions', fmt(ded.other || 0)],
+      ['(=) Net Income', fmt(c.netIncome)]
+    ], 2);
+  }
+
   function incomeHtml() {
     var s = App.state, c = App.computed;
     var isManualNormal = s.customer.type !== 'BIZMAN' && s.income.normalMode !== 'EPF';
+    var isEpf = s.customer.type !== 'BIZMAN' && s.income.normalMode === 'EPF';
 
     var html = isManualNormal
       ? incomeMonthsTableHtml() + '<div style="margin-top:10px">' + incomeBuildupHtml() + '</div>'
-      : figures([
+      : (isEpf
+        ? '<div style="margin-top:10px">' + epfIncomeBuildupHtml() + '</div>'
+        : figures([
           ['Gross Income', fmt(c.grossIncome), 'accent'],
           ['Net Income', fmt(c.netIncome), 'good']
-        ]);
+        ]));
     return section('Income', html);
   }
 
