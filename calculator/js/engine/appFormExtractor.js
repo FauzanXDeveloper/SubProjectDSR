@@ -229,6 +229,263 @@
       .replace(/\b([a-z])/g, function (m) { return m.toUpperCase(); });
   }
 
+  /* ---------------- Credit Card-i Application Form (ENG) ---------------- */
+
+  var CC_LABEL_RE = /^(?:Full Name|Name to appear on Card|New NRIC|Old NRIC|Date of Birth|City of Birth|Sex:|Marital Status:|Nationality:|No\. of Dependants:|Bumiputera Status:|Highest Education|Residential Address|Line \d|Ownership Status:|Residence since:|Mobile No\.|Home Telephone|Email Address|Mailing Address|Mother|Employment Status:|If salaried|Permanent Staff|Contract Staff|Company Name|Company Address|Position:|Employer Type:|Nature of Business:|Contact No\.|Work Email|Previous Company Name|Basic Salary|Fixed Allowance|Other Income|Card will be sent|APPLICANT|CONNECTED|CUSTOMER|AUTHORISATION|Note:|Name:|Relationship)/i;
+
+  function ccRowsOnPage(rows, page) {
+    return (rows || []).filter(function (row) { return (row.page || 1) === page; });
+  }
+
+  function ccFindIndex(scope, re) {
+    for (var i = 0; i < scope.length; i++) {
+      if (re.test(rowText(scope[i]))) return i;
+    }
+    return -1;
+  }
+
+  function ccFindRow(scope, re) {
+    var i = ccFindIndex(scope, re);
+    return i < 0 ? null : scope[i];
+  }
+
+  function ccSlice(scope, startRe, endRe) {
+    var start = ccFindIndex(scope, startRe);
+    if (start < 0) return [];
+    var end = scope.length;
+    for (var i = start + 1; i < scope.length; i++) {
+      if (endRe && endRe.test(rowText(scope[i]))) { end = i; break; }
+    }
+    return scope.slice(start, end);
+  }
+
+  function ccItemsText(row, xMin, xMax) {
+    if (!row || !row.items) return '';
+    return clean(row.items.filter(function (it) {
+      return (xMin == null || it.x >= xMin) && (xMax == null || it.x < xMax);
+    }).map(function (it) { return it.str; }).join(' '));
+  }
+
+  function ccLooksLikeLabel(text) {
+    var t = clean(text);
+    if (!t) return true;
+    return /:$/.test(t) || CC_LABEL_RE.test(t);
+  }
+
+  function ccValueBelow(scope, labelRe, xMin, xMax) {
+    var i = ccFindIndex(scope, labelRe);
+    if (i < 0) return '';
+    var row = scope[i + 1];
+    if (!row || ccLooksLikeLabel(rowText(row))) return '';
+    return ccItemsText(row, xMin, xMax);
+  }
+
+  function ccInlineNumber(scope, labelRe) {
+    var row = ccFindRow(scope, labelRe);
+    if (!row || !row.items) return '';
+    for (var i = 0; i < row.items.length; i++) {
+      var s = clean(row.items[i].str);
+      if (/^\d[\d,]*(?:\.\d+)?$/.test(s)) return s;
+    }
+    return '';
+  }
+
+  function ccParseAddress(scope) {
+    var out = { line1: '', line2: '', line3: '', postcode: '', town: '', state: '', country: '' };
+    for (var i = 0; i < scope.length; i++) {
+      var text = rowText(scope[i]);
+      var val = scope[i + 1];
+      if (!val) continue;
+      if (/^Line 1\b/i.test(text)) {
+        out.line1 = ccItemsText(val, null, 300);
+        out.postcode = ccItemsText(val, 300, 405);
+        out.town = ccItemsText(val, 405, null);
+      } else if (/^Line 2\b/i.test(text)) {
+        out.line2 = ccItemsText(val, null, 300);
+        out.state = ccItemsText(val, 300, null);
+      } else if (/^Line 3\b/i.test(text)) {
+        out.line3 = ccItemsText(val, null, 300);
+        out.country = ccItemsText(val, 300, null);
+      }
+    }
+    return out;
+  }
+
+  function ccPageTicks(rows, page) {
+    var all = rows && rows.pageTicks;
+    return (all && all[page]) || [];
+  }
+
+  function ccOptionTicked(row, ticks, optionRe) {
+    if (!row || !row.items || !ticks || !ticks.length) return false;
+    for (var i = 0; i < row.items.length; i++) {
+      var str = clean(row.items[i].str);
+      if (!optionRe.test(str)) continue;
+      var x = row.items[i].x;
+      for (var j = 0; j < ticks.length; j++) {
+        var t = ticks[j];
+        if (t.cx >= x - 18 && t.cx <= x - 2 &&
+            Math.abs(t.cy - (row.y + 3.5)) <= 8) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function ccSelectedOption(row, ticks, options) {
+    for (var i = 0; i < options.length; i++) {
+      if (ccOptionTicked(row, ticks, options[i][0])) return options[i][1];
+    }
+    return '';
+  }
+
+  function parseCreditCardRows(rows, base) {
+    var result = base || { ok: false, fields: {}, found: {}, warnings: [], pages: 0, rowCount: rows.length };
+    result.pages = (rows || []).reduce(function (max, row) {
+      return Math.max(max, row.page || 1);
+    }, 1);
+
+    var p1 = ccRowsOnPage(rows, 1);
+    var p2 = ccRowsOnPage(rows, 2);
+    var p3 = ccRowsOnPage(rows, 3);
+    var t1 = ccPageTicks(rows, 1);
+    var t2 = ccPageTicks(rows, 2);
+
+    var f = {};
+
+    f.name = ccValueBelow(p1, /^Full Name\b/i);
+    f.cardName = ccValueBelow(p1, /^Name to appear on Card/i);
+    f.ic = ccValueBelow(p1, /^New NRIC No/i, null, 230);
+
+    var dobIndex = ccFindIndex(p1, /^Date of Birth/i);
+    var dobRow = dobIndex >= 0 ? p1[dobIndex + 1] : null;
+    var dobParts = dobRow ? dobRow.items.filter(function (it) {
+      return /^\d+$/.test(clean(it.str));
+    }).map(function (it) { return clean(it.str); }) : [];
+    f.dob = dobParts.length >= 3
+      ? (('0' + dobParts[0]).slice(-2) + '/' + ('0' + dobParts[1]).slice(-2) + '/' + dobParts[2])
+      : '';
+
+    f.cityOfBirth = ccValueBelow(p1, /^City of Birth/i);
+
+    var maritalRow = ccFindRow(p1, /\bMarried\b.*\bSingle\b|\bSingle\b.*\bDivorced\b/);
+    f.maritalStatus = ccSelectedOption(maritalRow, t1, [
+      [/^Married\b/i, 'Married'],
+      [/^Single\b/i, 'Single'],
+      [/^Divorced\b/i, 'Divorced']
+    ]);
+
+    var natIndex = ccFindIndex(p1, /Nationality:/i);
+    var natRow = natIndex >= 0 ? p1[natIndex + 1] : null;
+    f.nationality = natRow ? ccItemsText(natRow, null, 230) : '';
+    f.dependants = natRow ? ccItemsText(natRow, 230, null) : '';
+
+    var resSection = ccSlice(p1, /^Residential Address/i, null);
+    var res = ccParseAddress(resSection);
+    f.residentialAddress = clean([res.line1, res.line2, res.line3].filter(Boolean).join(', '));
+    f.residentialPostcode = digits(res.postcode);
+    f.residentialTown = titleCase(res.town);
+    f.residentialState = titleCase(res.state);
+    f.residentialCountry = titleCase(res.country);
+
+    var platRow = ccFindRow(p1, /^VISA Platinum\b/i);
+    var sigRow = ccFindRow(p1, /^VISA Signature\b/i);
+    var platTicked = ccOptionTicked(platRow, t1, /^VISA Platinum\b/i);
+    var sigTicked = ccOptionTicked(sigRow, t1, /^VISA Signature\b/i);
+    f.ccProduct = platTicked && sigTicked ? 'BOTH'
+      : (platTicked ? 'VISA_PLATINUM' : (sigTicked ? 'VISA_SIGNATURE' : ''));
+
+    f.mobile = ccValueBelow(p2, /^Mobile No\./i, null, 175);
+    f.email = ccValueBelow(p2, /^Email Address/i);
+    f.motherMaidenName = ccValueBelow(p2, /^Mother/i);
+
+    var empRow = ccFindRow(p2, /^Employment Status:/i);
+    f.employmentStatus = ccSelectedOption(empRow, t2, [
+      [/^Self-Employed\b/i, 'Self-Employed'],
+      [/^Salaried\b/i, 'Salaried']
+    ]);
+
+    var empTypeRow = ccFindRow(p2, /^Permanent Staff\b/i);
+    f.employmentType = ccSelectedOption(empTypeRow, t2, [
+      [/^Permanent Staff\b/i, 'Permanent Staff'],
+      [/^Contract Staff\b/i, 'Contract Staff']
+    ]);
+
+    f.companyName = ccValueBelow(p2, /^Company Name/i);
+
+    var companyAddressSection = ccSlice(p2, /^Company Address/i, /^Position:/i);
+    var company = ccParseAddress(companyAddressSection);
+    f.companyAddress = clean([company.line1, company.line2, company.line3].filter(Boolean).join(' '));
+    f.companyPostcode = digits(company.postcode);
+    f.companyTown = titleCase(company.town);
+    f.companyState = titleCase(company.state);
+    f.country = titleCase(company.country);
+
+    var posIndex = ccFindIndex(p2, /^Position:/i);
+    var posRow = posIndex >= 0 ? p2[posIndex + 1] : null;
+    f.position = posRow ? ccItemsText(posRow, null, 310) : '';
+    var sinceParts = posRow ? posRow.items.filter(function (it) {
+      return it.x >= 310 && /^\d+$/.test(clean(it.str));
+    }).map(function (it) { return clean(it.str); }) : [];
+    f.employedSince = sinceParts.length >= 2
+      ? (('0' + sinceParts[0]).slice(-2) + '/' + sinceParts[sinceParts.length - 1]) : '';
+
+    f.natureOfBusiness = ccValueBelow(p2, /^Nature of Business:/i);
+    f.contactNo = ccValueBelow(p2, /^Contact No\./i, null, 160);
+    f.workEmail = ccValueBelow(p2, /^Work Email Address/i);
+
+    var basicRaw = ccInlineNumber(p3, /^Basic Salary\b/i);
+    var fixedRaw = ccInlineNumber(p3, /^Fixed Allowance\b/i);
+    var otherRaw = ccInlineNumber(p3, /^Other Income\b/i);
+    f.basicSalary = money(basicRaw);
+    f.fixedAllowance = money(fixedRaw);
+    f.otherIncome = money(otherRaw);
+    var monthlyParts = [f.basicSalary, f.fixedAllowance, f.otherIncome].filter(function (v) { return v != null; });
+    f.monthlyIncome = monthlyParts.length ? monthlyParts.reduce(function (a, b) { return a + b; }, 0) : null;
+
+    var emergencySection = ccSlice(p3, /^APPLICANT.*EMERGENCY CONTACT/i, /^CONNECTED PARTIES/i);
+    f.emergencyContactName = ccValueBelow(emergencySection, /^Name:/i);
+    var relIndex = ccFindIndex(emergencySection, /^Relationship with applicant:/i);
+    var relRow = relIndex >= 0 ? emergencySection[relIndex + 1] : null;
+    f.emergencyContactRelationship = relRow ? ccItemsText(relRow, null, 250) : '';
+    f.emergencyContactNo = relRow ? ccItemsText(relRow, 250, null) : '';
+
+    f.name = clean(f.name);
+    f.ic = digits(f.ic);
+    if (f.ic.length !== 12) {
+      var icMatch = String(rows.map(rowText).join('\n')).match(/\b\d{6}-\d{2}-\d{4}\b/);
+      if (icMatch) f.ic = digits(icMatch[0]);
+    }
+    f.dependants = integer(f.dependants);
+    f.residentialPostcode = f.residentialPostcode.slice(0, 5);
+    f.companyPostcode = f.companyPostcode.slice(0, 5);
+
+    result.fields = f;
+    result.found = {};
+    Object.keys(f).forEach(function (key) {
+      var v = f[key];
+      result.found[key] = !(v == null || v === '');
+    });
+
+    if (!f.name) result.warnings.push('Name not found.');
+    if (!f.ic) result.warnings.push('IC number not found.');
+    if (!f.employmentStatus) {
+      result.warnings.push('Employment status not found - set Nature of Employment manually.');
+    } else if (/salaried/i.test(f.employmentStatus) && !f.employmentType) {
+      result.warnings.push('Permanent / Contract staff not ticked - set Nature of Employment manually.');
+    }
+    if (f.dependants == null) {
+      result.warnings.push('No. of Dependants not found - set Number of Household manually.');
+    }
+    if (!f.companyPostcode && !f.companyTown) {
+      result.warnings.push('Company address / postcode not found - set Workplace Location manually.');
+    }
+
+    result.ok = true;
+    return result;
+  }
+
   function parseRows(rows) {
     rows = rows || [];
     var result = {
@@ -253,8 +510,13 @@
         'tools/ocr_appform.py and import the case file, or key the fields in manually.');
       return result;
     }
+    var isCreditCardForm = /Credit\s*Card\s*-?\s*i\s+Application\s+Form/i.test(all) &&
+      /MONTHLY INCOME DETAILS|PERSONAL DETAILS/i.test(all);
+    if (isCreditCardForm) {
+      return parseCreditCardRows(rows, result);
+    }
     if (!/Personal Financing-i Application|Financing Details/i.test(all)) {
-      result.warnings.push('This PDF does not look like a Personal Financing-i application form.');
+      result.warnings.push('This PDF does not look like a supported Al Rajhi application form.');
       return result;
     }
 
@@ -369,7 +631,7 @@
     if (!window.Engine.extractTextRows) {
       throw new Error('PDF library not available.');
     }
-    var rows = await window.Engine.extractTextRows(file);
+    var rows = await window.Engine.extractTextRows(file, { ticks: true });
     var parsed = parseRows(rows);
     parsed.fileName = file && file.name ? file.name : '';
     return parsed;

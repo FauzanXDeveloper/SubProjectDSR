@@ -256,6 +256,13 @@
     c.geoConfidence = geo.confidence;
 
     prefillFinancing(f);
+    prefillCreditCard(f);
+  }
+
+  function prefillCreditCard(f) {
+    if (!f.ccProduct) return;
+    var cc = App.state.cc;
+    if (cc) cc.product = f.ccProduct;
   }
 
   /*
@@ -304,6 +311,7 @@
       applyParsedForm(parsed);
       App.renderCustomer();
       App.renderPF();
+      if (String(App.mode || '').indexOf('cc') !== -1 && App.renderCC) App.renderCC();
       App.refreshOutputs();
 
       if (parsed.warnings.length) {

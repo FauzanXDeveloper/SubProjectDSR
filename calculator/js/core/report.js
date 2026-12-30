@@ -243,7 +243,8 @@ function applicantHtml() {
     }
     body += '<tr class="rep-total"><td colspan="5">TOTAL</td>' +
       '<td class="num">' + esc(amt(c.totalOutstanding)) + '</td>' +
-      '<td colspan="3"></td>' +
+      '<td class="num">' + esc(amt(c.totalLimit)) + '</td>' +
+      '<td colspan="2"></td>' +
       '<td class="num">' + esc(amt(c.grandTotal)) + '</td><td></td>' +
       '<td class="num">' + esc(amt(c.stressTotal)) + '</td></tr>';
     return '<div class="rep-tbl-wrap"><table class="rep-tbl"><thead><tr>' + th + '</tr></thead>' +

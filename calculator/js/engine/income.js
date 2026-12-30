@@ -107,7 +107,10 @@
 
   function epfEmployeeIncome(gross, pct) {
     var p = num(pct) || num(CFG().epfEmployeePct) || CFG().epfDefaultRatePct;
-    return round2(num(gross) * (p / 100));
+    var raw = num(gross) * (p / 100);
+    if (!(raw > 0)) return 0;
+    /* EPF employee contribution is rounded up to the next ringgit. */
+    return Math.ceil(raw - 1e-9);
   }
 
   function calcEPFIncome(carumanAhli, epfRatePct, deductions, autoDeductions, pcbProfile) {

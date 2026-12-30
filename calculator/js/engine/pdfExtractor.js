@@ -6,14 +6,84 @@
 
   function pdfAvailable() { return typeof window.pdfjsLib !== 'undefined'; }
 
-  async function getTextRows(file) {
+  function pdfMatrixMul(m, n) {
+    return [
+      m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+      m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+      m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]
+    ];
+  }
+  function pdfMatrixPoint(m, x, y) {
+    return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  }
+
+  /* Ticked checkboxes in the digital Al Rajhi forms are small vector strokes
+     inside Form XObjects (not text and not form widgets). Collect them so the
+     application-form parser can tell which option is ticked. */
+  async function getPageTickMarks(page) {
+    var lib = window.pdfjsLib;
+    if (!lib || !lib.OPS || !page.getOperatorList) return [];
+    var ops = await page.getOperatorList();
+    var names = {};
+    Object.keys(lib.OPS).forEach(function (k) { names[lib.OPS[k]] = k; });
+
+    var ticks = [];
+    var stack = [];
+    var ctm = [1, 0, 0, 1, 0, 0];
+
+    for (var i = 0; i < ops.fnArray.length; i++) {
+      var name = names[ops.fnArray[i]];
+      if (name === 'save') {
+        stack.push(ctm.slice());
+      } else if (name === 'restore') {
+        ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+      } else if (name === 'transform') {
+        var tm = ops.argsArray[i];
+        if (tm && tm.length >= 6) ctm = pdfMatrixMul(ctm, tm);
+      } else if (name === 'paintFormXObjectBegin') {
+        stack.push(ctm.slice());
+        var fm = ops.argsArray[i] && ops.argsArray[i][0];
+        if (fm && fm.length >= 6) ctm = pdfMatrixMul(ctm, fm);
+      } else if (name === 'paintFormXObjectEnd') {
+        ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+      } else if (name === 'constructPath') {
+        var args = ops.argsArray[i] || [];
+        var codes = args[0] || [];
+        if (codes.length !== 3 || codes[0] !== 13 || codes[1] !== 14 || codes[2] !== 14) continue;
+        var nextName = names[ops.fnArray[i + 1]];
+        if (nextName !== 'stroke' && nextName !== 'closeStroke' &&
+            nextName !== 'fillStroke' && nextName !== 'eoFillStroke') continue;
+
+        var coords = args[1] || [];
+        if (coords.length < 6) continue;
+        var p1 = pdfMatrixPoint(ctm, coords[0], coords[1]);
+        var p2 = pdfMatrixPoint(ctm, coords[2], coords[3]);
+        var p3 = pdfMatrixPoint(ctm, coords[4], coords[5]);
+        var xs = [p1[0], p2[0], p3[0]];
+        var ys = [p1[1], p2[1], p3[1]];
+        var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+        var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+        var w = x1 - x0, h = y1 - y0;
+        if (w < 2 || h < 2 || w > 14 || h > 14) continue;
+        ticks.push({
+          x0: x0, y0: y0, x1: x1, y1: y1,
+          cx: (x0 + x1) / 2, cy: (y0 + y1) / 2
+        });
+      }
+    }
+    return ticks;
+  }
+
+  async function getTextRows(file, options) {
     if (!pdfAvailable()) {
       throw new Error('PDF library not found. Place pdf.min.js and pdf.worker.min.js in the /vendor folder.');
     }
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    var wantTicks = !!(options && (options === true || options.ticks));
     var buf = await file.arrayBuffer();
     var pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     var rows = [];
+    var pageTicks = {};
     for (var p = 1; p <= pdf.numPages; p++) {
       var page = await pdf.getPage(p);
       var content = await page.getTextContent();
@@ -35,7 +105,12 @@
         r.text = r.items.map(function (it) { return it.str; }).join(' ');
       });
       rows = rows.concat(pageRows);
+      if (wantTicks && p <= 3) {
+        var ticks = await getPageTickMarks(page);
+        if (ticks.length) pageTicks[p] = ticks;
+      }
     }
+    rows.pageTicks = pageTicks;
     return rows;
   }
 

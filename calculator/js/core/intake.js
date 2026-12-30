@@ -156,8 +156,10 @@
         m.socsoAuto = true;
       }
       if (m.epfAuto !== false) {
-        /* EPF employee share: 11% of the month's wages. */
-        var epf = Math.round(gross * 0.11 * 100) / 100;
+        /* EPF employee share: 11% of the month's wages, rounded up to the next ringgit. */
+        var epf = E.epfEmployeeIncome
+          ? E.epfEmployeeIncome(gross)
+          : (gross > 0 ? Math.ceil(gross * 0.11 - 1e-9) : 0);
         m.epf = epf > 0 ? String(epf) : '';
         m.epfAuto = true;
       }
@@ -187,8 +189,10 @@
 
     /* Unsecured exposure is measured on balances (outstanding), not instalments. */
     var unsecuredOutstanding = 0;
+    var totalLimit = 0;
     (s.ccris || []).forEach(function (row) {
       if (E.isUnsecuredLine(row)) unsecuredOutstanding += Math.abs(num(row.outstanding));
+      totalLimit += Math.abs(num(row.limit));
     });
 
     var btCC = 0, btPF = 0;
@@ -211,6 +215,7 @@
       totalCommitment: totals.total,
       stressTotal: totals.stressTotal,
       totalOutstanding: totals.outstanding,
+      totalLimit: totalLimit,
       unsecuredTotal: totals.unsecuredTotal,
       unsecuredOutstanding: unsecuredOutstanding,
       btCC: btCC,
@@ -853,7 +858,8 @@ App.renderCCRIS = function () {
       '<th class="num">Stress Test<br>Commitment</th><th>Source</th><th></th></tr></thead>' +
       '<tbody id="ccris-tbody">' + rowsHtml + '</tbody>' +
       '<tfoot><tr class="total-row"><td colspan="5">Total (all records)</td>' +
-      '<td class="num" id="ccris-outstanding-total">-</td><td colspan="4"></td>' +
+      '<td class="num" id="ccris-outstanding-total">-</td>' +
+      '<td class="num" id="ccris-limit-total">-</td><td colspan="3"></td>' +
       '<td class="num" id="ccris-total">-</td><td></td>' +
       '<td class="num" id="ccris-stress-total">-</td><td colspan="2"></td></tr></tfoot></table></div>' +
       '<div style="margin-top:8px"><button class="btn small secondary" id="btn-add-ccris" type="button">+ Add CCRIS / other commitment row</button></div>' +
@@ -1857,6 +1863,8 @@ App.renderCCRIS = function () {
     if (stot) stot.textContent = amt(c.stressTotal);
     var otot = el('ccris-outstanding-total');
     if (otot) otot.textContent = amt(c.totalOutstanding);
+    var ltot = el('ccris-limit-total');
+    if (ltot) ltot.textContent = amt(c.totalLimit);
 
     (s.bt || []).forEach(function (row, i) {
       var cell = el('bt-rep-' + i);
