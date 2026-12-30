@@ -48,6 +48,68 @@
   CalculatorApp.fmtInput = formatInputValue;
   CalculatorApp.rawNum = removeFormatting;
 
+  /* Group thousands while typing money, without forcing the 2 decimal places
+     (those still appear when the field loses focus). */
+  function formatLiveInputValue(value) {
+    var raw = String(value == null ? '' : value).replace(/[,\s]/g, '');
+    var negative = raw.charAt(0) === '-';
+    if (negative) raw = raw.slice(1);
+    raw = raw.replace(/[^0-9.]/g, '');
+
+    var dotIndex = raw.indexOf('.');
+    if (dotIndex !== -1) {
+      raw = raw.slice(0, dotIndex + 1) + raw.slice(dotIndex + 1).replace(/\./g, '');
+    }
+
+    var parts = raw.split('.');
+    var intPart = parts[0] || '';
+    var hasDot = parts.length > 1;
+    var fracPart = hasDot ? parts[1] : '';
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    if (intPart === '' && hasDot) intPart = '0';
+
+    var grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (negative && (intPart || hasDot) ? '-' : '') + grouped + (hasDot ? '.' + fracPart : '');
+  }
+
+  function caretAfterLogicalChars(formatted, oldValue, oldCaret) {
+    var logicalBefore = 0;
+    for (var i = 0; i < oldCaret && i < oldValue.length; i++) {
+      if (oldValue.charAt(i) !== ',') logicalBefore++;
+    }
+    if (logicalBefore <= 0) return 0;
+
+    var seen = 0;
+    for (var j = 0; j < formatted.length; j++) {
+      if (formatted.charAt(j) !== ',') {
+        seen++;
+        if (seen === logicalBefore) return j + 1;
+      }
+    }
+    return formatted.length;
+  }
+
+  document.addEventListener('input', function (event) {
+    var target = event.target;
+    if (!target || !target.dataset || target.dataset.fmt !== 'money') {
+      return;
+    }
+
+    var oldValue = target.value;
+    var formatted = formatLiveInputValue(oldValue);
+    if (formatted === oldValue) {
+      return;
+    }
+
+    var oldCaret = null;
+    try { oldCaret = target.selectionStart; } catch (error) { oldCaret = null; }
+    target.value = formatted;
+    if (oldCaret != null && document.activeElement === target && target.setSelectionRange) {
+      var newCaret = caretAfterLogicalChars(formatted, oldValue, oldCaret);
+      try { target.setSelectionRange(newCaret, newCaret); } catch (error) {  }
+    }
+  });
+
   document.addEventListener('focusin', function (event) {
     var target = event.target;
     if (!target || !target.dataset || !target.dataset.fmt) {
@@ -116,15 +178,52 @@
     formatAllInputsIn(document);
   };
 
+  function isHfOrBbaField(target) {
+    return !!(target.closest && target.closest(
+      '#panel-hf, #panel-bba-homeone, #panel-bba-structured, #panel-bba-puc'));
+  }
+
+  function nextHfBbaInput(target) {
+    var scope = target.closest && target.closest('.card');
+    if (!scope) return null;
+
+    var inputs = scope.querySelectorAll('input[data-fmt]');
+    var afterTarget = false;
+    for (var i = 0; i < inputs.length; i++) {
+      var input = inputs[i];
+      if (input === target) {
+        afterTarget = true;
+        continue;
+      }
+      if (!afterTarget) continue;
+      if (input.disabled || input.readOnly) continue;
+      if (input.type === 'hidden' || input.type === 'file') continue;
+      if (input.getClientRects && input.getClientRects().length === 0) continue;
+      return input;
+    }
+    return null;
+  }
+
   document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Enter') {
+    if (event.key !== 'Enter' || event.isComposing) {
       return;
     }
 
     var target = event.target;
-    if (target && target.tagName === 'INPUT' && target.dataset && target.dataset.fmt) {
-      event.preventDefault();
-      target.blur();
+    if (!target || target.tagName !== 'INPUT' || !target.dataset || !target.dataset.fmt) {
+      return;
     }
+
+    event.preventDefault();
+
+    if (isHfOrBbaField(target)) {
+      var next = nextHfBbaInput(target);
+      if (next) {
+        next.focus();
+        return;
+      }
+    }
+
+    target.blur();
   });
 })();
