@@ -126,12 +126,15 @@
     return '';
   }
 
-  function householdFromDependants(dependants) {
+  function householdFromDependants(dependants, maritalStatus) {
     var n = parseInt(dependants, 10);
     if (!isFinite(n) || n < 0) return '';
-    if (n <= 1) return '1';
-    if (n === 2) return '2';
-    if (n === 3) return '3';
+    /* Household includes the applicant, the spouse (when married) and dependants. */
+    var married = maritalFromText(maritalStatus) === 'MARRIED';
+    var people = 1 + (married ? 1 : 0) + n;
+    if (people <= 1) return '1';
+    if (people === 2) return '2';
+    if (people === 3) return '3';
     return '4';
   }
 
@@ -242,7 +245,7 @@
         ? [f.employmentStatus, f.employmentType].filter(Boolean).join(' / ') : '';
     }
 
-    var household = householdFromDependants(f.dependants);
+    var household = householdFromDependants(f.dependants, f.maritalStatus);
     if (household) c.householdSize = household;
 
     /* Same form values drive the PCB table. */
