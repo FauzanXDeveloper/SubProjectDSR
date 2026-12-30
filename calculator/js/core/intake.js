@@ -257,7 +257,7 @@
   function stepACharDiff(originalValue, currentValue) {
     var a = String(originalValue == null ? '' : originalValue);
     var b = String(currentValue == null ? '' : currentValue);
-    if (a === b) return { html: esc(b), removed: '', changed: false };
+    if (a === b) return { html: esc(b), removed: '', added: '', changed: false };
 
     var m = a.length, n = b.length;
     var lcs = [];
@@ -270,7 +270,7 @@
       }
     }
 
-    var html = '', removed = '';
+    var html = '', removed = '', added = '';
     var x = 0, y = 0;
     while (x < m && y < n) {
       if (a.charAt(x) === b.charAt(y)) {
@@ -278,12 +278,16 @@
       } else if (lcs[x + 1][y] >= lcs[x][y + 1]) {
         removed += a.charAt(x); x++;
       } else {
+        added += b.charAt(y);
         html += '<span class="diff-added">' + esc(b.charAt(y)) + '</span>'; y++;
       }
     }
     while (x < m) { removed += a.charAt(x); x++; }
-    while (y < n) { html += '<span class="diff-added">' + esc(b.charAt(y)) + '</span>'; y++; }
-    return { html: html, removed: removed, changed: true };
+    while (y < n) {
+      added += b.charAt(y);
+      html += '<span class="diff-added">' + esc(b.charAt(y)) + '</span>'; y++;
+    }
+    return { html: html, removed: removed, added: added, changed: true };
   }
 
   function stepADiffFieldHtml(id, cls, attrs, value, originalValue) {
@@ -294,6 +298,47 @@
       '</div><div class="diff-missing" id="' + id + '-missing">' +
       (d.removed ? 'Missing: <span class="diff-removed">' + esc(d.removed) + '</span>' : '') +
       '</div>';
+  }
+
+  /* Risk Grade shows RG after blur while the diff is against the underlying
+     iScore, so missing/added digits stay visible after clicking Done. */
+  function stepAIscoreDiffState(displayValue, origRaw, curRaw, origGrade) {
+    var gradeDiff = stepACharDiff(origGrade, displayValue);
+    var rawDiff = stepACharDiff(origRaw, curRaw);
+    var notes = [];
+    if (rawDiff.removed) notes.push('Missing: <span class="diff-removed">' + esc(rawDiff.removed) + '</span>');
+    if (rawDiff.added && !gradeDiff.changed) {
+      notes.push('Added: <span class="diff-added">' + esc(rawDiff.added) + '</span>');
+    }
+    return {
+      active: gradeDiff.changed || rawDiff.changed,
+      viewHtml: gradeDiff.html,
+      missingHtml: notes.join(' &nbsp; ')
+    };
+  }
+
+  function stepAIscoreFieldHtml(id, cls, attrs, displayValue, origRaw, curRaw, origGrade) {
+    var st = stepAIscoreDiffState(displayValue, origRaw, curRaw, origGrade);
+    return '<div class="diff-wrap' + (st.active ? ' diff-active' : '') + '" id="' + id + '-wrap">' +
+      '<div class="diff-view" id="' + id + '-view" aria-hidden="true">' + st.viewHtml + '</div>' +
+      '<input class="' + cls + '" id="' + id + '" ' + attrs + ' value="' + esc(displayValue) + '">' +
+      '</div><div class="diff-missing" id="' + id + '-missing">' + st.missingHtml + '</div>';
+  }
+
+  function updateStepAIscoreGradeDiff(displayValue) {
+    var wrap = el('cust-iscore-wrap'), view = el('cust-iscore-view'), miss = el('cust-iscore-missing');
+    if (!wrap || !view) return;
+    var orig = App.state.customer.stepAOriginal;
+    var origRaw = orig ? orig.iScore : App.state.iScore;
+    var origGrade = displayValue;
+    if (orig) {
+      var g = E.riskGradeFromIScore(orig.iScore);
+      origGrade = g != null ? 'RG' + g : '';
+    }
+    var st = stepAIscoreDiffState(displayValue, origRaw, App.state.iScore, origGrade);
+    wrap.classList.toggle('diff-active', st.active);
+    view.innerHTML = st.viewHtml;
+    if (miss) miss.innerHTML = st.missingHtml;
   }
 
   function updateStepADiff(id, value, originalValue) {
@@ -396,10 +441,11 @@ App.renderCustomer = function () {
         editingStepA ? '' : 'disabled', reportDateValue, origReportDate) + '</div>' +
       '<div class="field"><label title="From the Experian report - click Edit to key the iScore">Risk Grade</label>' +
 
-      stepADiffFieldHtml('cust-iscore', iscoreLocked ? 'readonly' : 'editable',
+      stepAIscoreFieldHtml('cust-iscore', iscoreLocked ? 'readonly' : 'editable',
         'type="text" inputmode="numeric"' +
         (iscoreLocked ? ' disabled title="From the Experian report - click Edit Step A to change"' : '') +
-        ' placeholder="iScore"', riskGradeText(), origIscoreText) + '</div>' +
+        ' placeholder="iScore"', riskGradeText(),
+        stepAOrig ? stepAOrig.iScore : App.state.iScore, App.state.iScore, origIscoreText) + '</div>' +
       '<div class="field"><label>Customer Class</label>' +
       '<span class="readonly-val" id="cust-cardtype">' + esc(c.cardType) + '</span></div>' +
       lastField +
@@ -460,7 +506,7 @@ App.renderCustomer = function () {
       };
       iscoreInp.onblur = function () {
         this.value = riskGradeText();
-        updateStepADiff('cust-iscore', this.value, stepAOriginalRiskGrade());
+        updateStepAIscoreGradeDiff(this.value);
       };
       iscoreInp.oninput = function () {
         App.state.iScore = this.value;
@@ -1352,7 +1398,8 @@ App.renderCCRIS = function () {
 
   var INCOME_MONEY_FIELDS = {
     basic: 1, fixedAllowance: 1, other: 1, commission: 1, ot: 1,
-    epf: 1, pcb: 1, socso: 1, otherDeduction: 1
+    epf: 1, pcb: 1, socso: 1, otherDeduction: 1,
+    employee: 1
   };
   function incomeCellChanged(m, f) {
     if (!m || !m.orig) return false;
@@ -1643,6 +1690,7 @@ App.renderCCRIS = function () {
       if (s.income.source === 'DOC' && s.income.sourceMode === 'MANUAL' && App.incomeEditMode) {
         s.income.manualMonths[i].edited = true;
       }
+      ev.target.classList.toggle('edited', incomeCellChanged(s.income.manualMonths[i], ev.target.dataset.mf));
 
       refreshCopyListsIn('#income-manual-tbody', s.income.manualMonths, 'manual');
       App.refreshOutputs();
@@ -1668,6 +1716,14 @@ App.renderCCRIS = function () {
         if (!parsed[i]) parsed[i] = { label: mm.label, monthIndex: null, year: null, employee: mm.employee };
         parsed[i].label = mm.label;
         parsed[i].employee = mm.employee;
+      }
+
+      var epfRow = s.income.epf.months[i];
+      if (tr) {
+        var epfRowEdited = incomeCellChanged(epfRow, 'label') || incomeCellChanged(epfRow, 'employee');
+        tr.querySelectorAll('input[data-ef]').forEach(function (inp2) {
+          inp2.classList.toggle('edited', epfRowEdited);
+        });
       }
 
       refreshCopyListsIn('#epf-tbody', s.income.epf.months, 'epf');
