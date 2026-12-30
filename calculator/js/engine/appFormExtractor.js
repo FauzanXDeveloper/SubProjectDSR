@@ -605,9 +605,9 @@
       if (f[key] === null || f[key] === '') result.found[key] = false;
     });
 
-    /* Married with no spouse occupation on the form = spouse not working. */
+    /* Application forms: married applicant is treated as having a working spouse. */
     if (/married|kahwin/i.test(String(f.maritalStatus || ''))) {
-      f.spouseWorking = isBlankValue(f.spouseOccupation) ? 'NO' : 'YES';
+      f.spouseWorking = 'YES';
       result.found.spouseWorking = true;
     }
 

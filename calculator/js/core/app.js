@@ -479,6 +479,7 @@ function getModeFileSuffix(mode) {
     CalculatorApp.incomeEditMode = false;
     CalculatorApp.ccrisEditIdx = null;
     CalculatorApp.ccrisEditSnapshot = null;
+    CalculatorApp.stepAEditMode = false;
 
     if (CalculatorApp.hfJointEditIdx) {
       CalculatorApp.hfJointEditIdx.A = null;

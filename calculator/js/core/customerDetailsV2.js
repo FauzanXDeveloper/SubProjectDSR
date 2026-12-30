@@ -83,6 +83,8 @@
     }
     var spouse = spouseFromText(fields.spouseWorking || fields.spouseOccupation ||
       fields.spouseEmployment);
+    /* Application forms: a married applicant is treated as having a working spouse. */
+    if (marital === 'MARRIED') spouse = 'YES';
     if (spouse) {
       c.spouseWorking = spouse;
       applied.push('spouse ' + (spouse === 'YES' ? 'working' : 'not working'));
@@ -225,6 +227,8 @@
 
     if (f.name) c.name = f.name;
     if (f.ic) c.ic = f.ic;
+    c.stepAOriginal = null;
+    App.stepAEditMode = false;
     c.fromAppForm = true;
     c.appForm = {
       fileName: parsed.fileName || '',

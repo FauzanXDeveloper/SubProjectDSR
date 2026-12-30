@@ -61,6 +61,7 @@ function defaultState() {
         /* v2 enhancement: application form + three policy fields. */
         fromAppForm: false,
         appForm: null,
+        stepAOriginal: null,
         natureOfEmployment: '',
         natureOfEmploymentOther: '',
         householdSize: '',

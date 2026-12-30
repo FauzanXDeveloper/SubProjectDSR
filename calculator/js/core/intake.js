@@ -127,6 +127,7 @@
   App.ccrisEditIdx = null;
   App.ccrisEditSnapshot = null;
   App.incomeEditMode = false;
+  App.stepAEditMode = false;
 
   /*
     Salary / payslip mode: the PCB cell follows the table on that month's
@@ -251,6 +252,76 @@
     return g != null ? 'RG' + g : '';
   }
 
+  /* Character-level diff: additions are red in the field; missing characters
+     are listed in red below the field. */
+  function stepACharDiff(originalValue, currentValue) {
+    var a = String(originalValue == null ? '' : originalValue);
+    var b = String(currentValue == null ? '' : currentValue);
+    if (a === b) return { html: esc(b), removed: '', changed: false };
+
+    var m = a.length, n = b.length;
+    var lcs = [];
+    for (var i = 0; i <= m; i++) lcs.push(new Array(n + 1).fill(0));
+    for (var i2 = m - 1; i2 >= 0; i2--) {
+      for (var j2 = n - 1; j2 >= 0; j2--) {
+        lcs[i2][j2] = a.charAt(i2) === b.charAt(j2)
+          ? lcs[i2 + 1][j2 + 1] + 1
+          : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
+      }
+    }
+
+    var html = '', removed = '';
+    var x = 0, y = 0;
+    while (x < m && y < n) {
+      if (a.charAt(x) === b.charAt(y)) {
+        html += esc(b.charAt(y)); x++; y++;
+      } else if (lcs[x + 1][y] >= lcs[x][y + 1]) {
+        removed += a.charAt(x); x++;
+      } else {
+        html += '<span class="diff-added">' + esc(b.charAt(y)) + '</span>'; y++;
+      }
+    }
+    while (x < m) { removed += a.charAt(x); x++; }
+    while (y < n) { html += '<span class="diff-added">' + esc(b.charAt(y)) + '</span>'; y++; }
+    return { html: html, removed: removed, changed: true };
+  }
+
+  function stepADiffFieldHtml(id, cls, attrs, value, originalValue) {
+    var d = stepACharDiff(originalValue, value);
+    return '<div class="diff-wrap' + (d.changed ? ' diff-active' : '') + '" id="' + id + '-wrap">' +
+      '<div class="diff-view" id="' + id + '-view" aria-hidden="true">' + d.html + '</div>' +
+      '<input class="' + cls + '" id="' + id + '" ' + attrs + ' value="' + esc(value) + '">' +
+      '</div><div class="diff-missing" id="' + id + '-missing">' +
+      (d.removed ? 'Missing: <span class="diff-removed">' + esc(d.removed) + '</span>' : '') +
+      '</div>';
+  }
+
+  function updateStepADiff(id, value, originalValue) {
+    var wrap = el(id + '-wrap'), view = el(id + '-view'), miss = el(id + '-missing');
+    if (!wrap || !view) return;
+    var d = stepACharDiff(originalValue, value);
+    wrap.classList.toggle('diff-active', d.changed);
+    view.innerHTML = d.html;
+    if (miss) {
+      miss.innerHTML = d.removed
+        ? 'Missing: <span class="diff-removed">' + esc(d.removed) + '</span>' : '';
+    }
+  }
+
+  function stepAOriginalIcDisplay(currentValue) {
+    var orig = App.state.customer.stepAOriginal;
+    if (!orig) return currentValue;
+    var formatted = E.formatIC(orig.ic);
+    return /-/.test(String(currentValue)) ? formatted : String(formatted).replace(/-/g, '');
+  }
+
+  function stepAOriginalRiskGrade() {
+    var orig = App.state.customer.stepAOriginal;
+    if (!orig) return riskGradeText();
+    var g = E.riskGradeFromIScore(orig.iScore);
+    return g != null ? 'RG' + g : '';
+  }
+
 App.renderCustomer = function () {
     var c = App.state.customer;
 
@@ -275,11 +346,24 @@ App.renderCustomer = function () {
         '<option value="BOTH"' + (App.state.cc.product === 'BOTH' ? ' selected' : '') + '>Both (Platinum + Signature)</option></select></div>';
     }
 
-    var locked = !!c.fromExperian;
+    var editingStepA = !!App.stepAEditMode;
+    var locked = !!c.fromExperian && !editingStepA;
     var lockAttr = locked ? ' disabled' : '';
     var lockCls = locked ? 'readonly' : 'editable';
-    /* iScore comes from the report: lock it unless an application form was used. */
+    /* iScore comes from the report: lock it unless Step A edit mode is on. */
     var iscoreLocked = locked && String(App.state.iScore || '').trim() !== '';
+    var stepAOrig = c.stepAOriginal;
+    var origName = stepAOrig ? stepAOrig.name : c.name;
+    var icValue = E.formatIC(c.ic);
+    var origIcDisplay = stepAOrig ? E.formatIC(stepAOrig.ic) : icValue;
+    var reportDateValue = App.state.reportDate || '';
+    var origReportDate = stepAOrig ? stepAOrig.reportDate : reportDateValue;
+    var origIscore = stepAOrig ? stepAOrig.iScore : App.state.iScore;
+    var origIscoreText = riskGradeText();
+    if (stepAOrig) {
+      var og = E.riskGradeFromIScore(stepAOrig.iScore);
+      origIscoreText = og != null ? 'RG' + og : '';
+    }
     var body;
     if (isBba) {
       var today = new Date();
@@ -296,9 +380,9 @@ App.renderCustomer = function () {
       '<div class="grid c4">' +
 
       '<div class="field"><label>Customer Name</label>' +
-      '<input class="' + lockCls + '" id="cust-name"' + lockAttr + ' value="' + esc(c.name) + '"></div>' +
+      stepADiffFieldHtml('cust-name', lockCls, lockAttr, c.name, origName) + '</div>' +
       '<div class="field"><label>IC / Passport Number</label>' +
-      '<input class="' + lockCls + '" id="cust-ic" data-fmt="ic"' + lockAttr + ' value="' + esc(E.formatIC(c.ic)) + '"></div>' +
+      stepADiffFieldHtml('cust-ic', lockCls, 'data-fmt="ic"' + lockAttr, icValue, origIcDisplay) + '</div>' +
       '<div class="field"><label>Age (derived from IC)</label>' +
       '<span class="readonly-val" id="cust-age">-</span></div>' +
 
@@ -308,40 +392,80 @@ App.renderCustomer = function () {
         '<option' + (c.type === 'NORMAL' ? ' selected' : '') + '>NORMAL</option>' +
         '<option' + (c.type === 'BIZMAN' ? ' selected' : '') + '>BIZMAN</option></select></div>') +
       '<div class="field"><label>Report Date</label>' +
-      '<span class="readonly-val" id="cust-reportdate">' + esc(App.state.reportDate || '-') + '</span></div>' +
-      '<div class="field"><label title="From the Experian report - click the box to key the iScore">Risk Grade</label>' +
+      stepADiffFieldHtml('cust-reportdate', editingStepA ? 'editable' : 'readonly',
+        editingStepA ? '' : 'disabled', reportDateValue, origReportDate) + '</div>' +
+      '<div class="field"><label title="From the Experian report - click Edit to key the iScore">Risk Grade</label>' +
 
-      '<input class="' + (iscoreLocked ? 'readonly' : 'editable') + '" id="cust-iscore" type="text" inputmode="numeric"' +
-        (iscoreLocked ? ' disabled title="From the Experian report - clear the report to edit"' : '') +
-        ' placeholder="iScore" value="' + esc(riskGradeText()) + '"></div>' +
+      stepADiffFieldHtml('cust-iscore', iscoreLocked ? 'readonly' : 'editable',
+        'type="text" inputmode="numeric"' +
+        (iscoreLocked ? ' disabled title="From the Experian report - click Edit Step A to change"' : '') +
+        ' placeholder="iScore"', riskGradeText(), origIscoreText) + '</div>' +
       '<div class="field"><label>Customer Class</label>' +
       '<span class="readonly-val" id="cust-cardtype">' + esc(c.cardType) + '</span></div>' +
       lastField +
       '</div>' +
       (App.customerDetailsV2 ? App.customerDetailsV2.html() : '');
     }
-    el('intake-customer').innerHTML = card('card-customer', 'STEP A', 'Customer Details', body);
+    var stepAEditBtn = isBba ? '' :
+      '<button type="button" class="btn small secondary step-a-edit" id="btn-step-a-edit">' +
+      (editingStepA ? 'Done' : 'Edit') + '</button>';
+    el('intake-customer').innerHTML = card('card-customer', 'STEP A', 'Customer Details', body, stepAEditBtn);
+
+    var stepAEditBtnEl = el('btn-step-a-edit');
+    if (stepAEditBtnEl) stepAEditBtnEl.onclick = function () {
+      if (!App.stepAEditMode) {
+        if (!c.stepAOriginal) {
+          c.stepAOriginal = {
+            name: c.name || '', ic: c.ic || '',
+            reportDate: App.state.reportDate || '',
+            iScore: App.state.iScore || ''
+          };
+        }
+        App.stepAEditMode = true;
+      } else {
+        App.stepAEditMode = false;
+      }
+      App.renderCustomer();
+      App.refreshOutputs();
+    };
 
     var nameInp = el('cust-name');
     if (nameInp) nameInp.oninput = function () {
       App.state.customer.name = this.value;
+      var orig = App.state.customer.stepAOriginal;
+      updateStepADiff('cust-name', this.value, orig ? orig.name : this.value);
       App.refreshOutputs();
     };
     var icInp = el('cust-ic');
     if (icInp) icInp.oninput = function () {
       App.state.customer.ic = this.value;
+      updateStepADiff('cust-ic', this.value, stepAOriginalIcDisplay(this.value));
       App.refreshOutputs();
     };
+    var reportDateInp = el('cust-reportdate');
+    if (reportDateInp && reportDateInp.tagName === 'INPUT') {
+      reportDateInp.oninput = function () {
+        App.state.reportDate = this.value;
+        var orig = App.state.customer.stepAOriginal;
+        updateStepADiff('cust-reportdate', this.value, orig ? orig.reportDate : this.value);
+        App.refreshOutputs();
+      };
+    }
     var iscoreInp = el('cust-iscore');
     if (iscoreInp) {
       iscoreInp.onfocus = function () {
         this.value = String(App.state.iScore == null ? '' : App.state.iScore);
+        var orig = App.state.customer.stepAOriginal;
+        updateStepADiff('cust-iscore', this.value, orig ? orig.iScore : this.value);
       };
       iscoreInp.onblur = function () {
         this.value = riskGradeText();
+        updateStepADiff('cust-iscore', this.value, stepAOriginalRiskGrade());
       };
       iscoreInp.oninput = function () {
         App.state.iScore = this.value;
+        var orig = App.state.customer.stepAOriginal;
+        updateStepADiff('cust-iscore', this.value, orig ? orig.iScore : this.value);
         App.refreshOutputs();
       };
     }
@@ -1138,6 +1262,8 @@ App.renderCCRIS = function () {
       if (res.reportDate) s.reportDate = res.reportDate;
 
       if (res.name || res.icNumber) s.customer.fromExperian = true;
+      s.customer.stepAOriginal = null;
+      App.stepAEditMode = false;
       s.ccris = res.records.concat(res.nlciRecords);
       App.fillCardOverrides(s.ccris);
 
@@ -1828,11 +1954,19 @@ App.renderCCRIS = function () {
         ('0' + (bbaToday.getMonth() + 1)).slice(-2) + '/' + bbaToday.getFullYear();
     }
 
-    [['cust-cardtype', s.customer.cardType], ['cust-reportdate', reportDateValue]
-    ].forEach(function (p) {
-      var n = el(p[0]);
-      if (n) n.textContent = (p[1] === '' || p[1] == null) ? '-' : p[1];
-    });
+    var cardTypeEl = el('cust-cardtype');
+    if (cardTypeEl) cardTypeEl.textContent = s.customer.cardType || '-';
+    var reportDateEl = el('cust-reportdate');
+    if (reportDateEl) {
+      if (reportDateEl.tagName === 'INPUT') {
+        var reportDateText = (reportDateValue === '' || reportDateValue == null) ? '' : String(reportDateValue);
+        if (document.activeElement !== reportDateEl && reportDateEl.value !== reportDateText) {
+          reportDateEl.value = reportDateText;
+        }
+      } else {
+        reportDateEl.textContent = (reportDateValue === '' || reportDateValue == null) ? '-' : reportDateValue;
+      }
+    }
 
     s.ccris.forEach(function (row, i) {
       var cell = el('ccris-commit-' + i);
