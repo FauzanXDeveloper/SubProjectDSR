@@ -2080,7 +2080,8 @@ App.renderCCRIS = function () {
           var inp = document.querySelector(
             '#income-manual-tbody tr[data-mi="' + i + '"] input[data-mf="' + f + '"]');
           if (!inp || document.activeElement === inp) return;
-          var want = m[f] == null ? '' : String(m[f]);
+          var raw = m[f] == null ? '' : String(m[f]);
+          var want = raw === '' ? '' : App.fmtInput(raw, 'money');
           if (inp.value !== want) inp.value = want;
         });
       });
@@ -2098,7 +2099,8 @@ App.renderCCRIS = function () {
         var inp = document.querySelector('[data-edf="' + p[0] + '"]');
         if (!inp) return;
         if (document.activeElement === inp && String(inp.value).trim() !== '') return;
-        var want = String(Math.round(num(p[1]) * 100) / 100);
+        var raw = String(Math.round(num(p[1]) * 100) / 100);
+        var want = num(p[1]) ? App.fmtInput(raw, 'money') : raw;
         if (inp.value !== want) inp.value = want;
       });
     }

@@ -204,17 +204,52 @@
     return null;
   }
 
+  function nextManualIncomeInput(target) {
+    var row = target.closest && target.closest('#income-manual-tbody tr[data-mi]');
+    if (!row) return null;
+    var inputs = row.querySelectorAll('input[data-mf]');
+    var afterTarget = false;
+    for (var i = 0; i < inputs.length; i++) {
+      var input = inputs[i];
+      if (input === target) {
+        afterTarget = true;
+        continue;
+      }
+      if (!afterTarget) continue;
+      if (input.disabled || input.readOnly) continue;
+      if (input.type === 'hidden' || input.type === 'file') continue;
+      return input;
+    }
+    return null;
+  }
+
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Enter' || event.isComposing) {
       return;
     }
 
     var target = event.target;
-    if (!target || target.tagName !== 'INPUT' || !target.dataset || !target.dataset.fmt) {
+    if (!target || target.tagName !== 'INPUT') {
+      return;
+    }
+    var isManualIncome = !!(target.closest &&
+      target.closest('#income-manual-tbody tr[data-mi]') &&
+      target.dataset && target.dataset.mf != null);
+    if (!isManualIncome && !(target.dataset && target.dataset.fmt)) {
       return;
     }
 
     event.preventDefault();
+
+    if (isManualIncome) {
+      var nextIncome = nextManualIncomeInput(target);
+      if (nextIncome) {
+        nextIncome.focus();
+        return;
+      }
+      target.blur();
+      return;
+    }
 
     if (isHfOrBbaField(target)) {
       var next = nextHfBbaInput(target);
