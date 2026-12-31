@@ -744,8 +744,9 @@
       re: /\b(OVER\s?TIME|\bOT\b|(KERJA\s+)?LEBIH\s+MASA)\b/i },
     { key: 'commission', add: true, side: 'earning', anchor: /\b(COMMISSION|KOMISEN|KOMISYEN)\b/i,
       re: /\b(COMMISSIONS?|KOMIS[EY]N)\b/i },
-    { key: 'fixedAllowance', add: true, side: 'earning', anchor: /\b(FIXED|ALLOWANCE|ELAUN|TUNJANGAN|COLA|TETAP)\b/i,
-      re: /\b(FIXED\s+ALLOWANCE|ELAUN\s+TETAP|ALLOWANCE|ELAUN|TUNJANGAN|\bCOLA\b)\b/i },
+    { key: 'fixedAllowance', add: true, side: 'earning',
+      anchor: /\b(FIXED|ALLOWANCE|ELAUN|TUNJANGAN|COLA|TETAP|IMBUHAN|IM\s*TTP|B\.?\s*IMB|PERUMAHAN|KERAIAN|SARA|HIDUP|PERKHIDMATAN|KRITIKAL)\b/i,
+      re: /\b(FIXED\s+ALLOWANCE|ELAUN\s+TETAP|ALLOWANCE|ELAUN|TUNJANGAN|\bCOLA\b|IM\s*TTP\b|IMBUHAN\s+TETAP|B\.?\s*IMB\b|BANTUAN\s+IMBUHAN|SARA\s+HIDUP|BI\s+PERKHIDMATAN\s+KRITIKAL|PERKHIDMATAN\s+KRITIKAL)\b/i },
     { key: 'other', add: true, side: 'earning', anchor: /\b(OTHER|BONUS|CLAIM|TUNTUTAN|INCENTIVE|INSENTIF|PENDAPATAN)\b/i,
       re: /\b(OTHER\s+INCOME|LAIN[-\s]?LAIN\s+PENDAPATAN|BONUS|CLAIMS?|TUNTUTAN|INCENTIVES?|INSENTIF)\b/i },
     { key: 'epf', add: false, side: 'deduction', anchor: /\b(EPF|KWSP|PROVIDENT)\b/i,
@@ -827,17 +828,25 @@
       byPage[page] = byPage[page] || { deductionX: null, deductionY: null,
         earningY: null, sideBySide: false, ytdX: null, statutoryY: null, summaryY: null };
       var l = byPage[page];
+      var rowHeads = (row.items || []).map(function (it) {
+        return String(it.str || '').toUpperCase().replace(/[^A-Z]/g, '');
+      });
+      var govHeading = rowHeads.indexOf('PENDAPATAN') !== -1 &&
+        rowHeads.indexOf('POTONGAN') !== -1;
       (row.items || []).forEach(function (it) {
         var t = String(it.str || '').toUpperCase();
         var head = t.replace(/[^A-Z]/g, '');
-        if (head === 'DEDUCTION' || head === 'DEDUCTIONS') {
+        if (head === 'DEDUCTION' || head === 'DEDUCTIONS' ||
+            (govHeading && head === 'POTONGAN')) {
           l.deductionX = l.deductionX === null ? it.x : Math.min(l.deductionX, it.x);
           l.deductionY = row.y;
         }
-        if (head === 'EARNING' || head === 'EARNINGS') l.earningY = row.y;
+        if (head === 'EARNING' || head === 'EARNINGS' ||
+            (govHeading && head === 'PENDAPATAN')) l.earningY = row.y;
         if (/\bSTATUTORY\b/.test(t)) l.statutoryY = row.y;
       });
-      if (PAYSLIP_SUMMARY.test(row.text || '')) {
+      if (PAYSLIP_SUMMARY.test(row.text || '') &&
+          !/PERATUS\s+GAJI\s+BERSIH/i.test(row.text || '')) {
         l.summaryY = l.summaryY === null ? row.y : Math.max(l.summaryY, row.y);
       }
     });
@@ -859,7 +868,6 @@
     return byPage;
   }
   function isDeductionRow(row, layout) {
-    if (layout.sideBySide) return true;
     if (layout.deductionY === null || row.y == null) return false;
     return row.y < layout.deductionY && (layout.summaryY === null || row.y > layout.summaryY);
   }
@@ -901,9 +909,13 @@
 
       var name = text.match(/\bEMPLOYEE\s+NAME\s*:?\s*(.+?)(?=\s{2,}|\s+(?:DEPARTMENT|POSITION|I\/?C\s+NO)\b|$)/i);
       if (name && !r.employeeName) r.employeeName = name[1].trim();
+      var govName = text.match(/^Nama\s*:\s*(.+)$/i);
+      if (govName && !r.employeeName) r.employeeName = govName[1].trim();
       var ic = text.match(/\bI\/?C\s+NO\.?\s*:?\s*([\d-]{6,})/i);
       if (ic && !r.ic) r.ic = ic[1].replace(/\D/g, '');
-      if (/\b(GROSS\s*(EARNINGS?|PAY)|TOTAL\s*DEDUCTIONS?|NET\s*PAY|GAJI\s*BERSIH)\b/i.test(text)) summaryRows.push(row);
+      var govIc = text.match(/\bNo\.?\s*K\/?P\s*:\s*([\d-]{6,})/i);
+      if (govIc && !r.ic) r.ic = govIc[1].replace(/\D/g, '');
+      if (PAYSLIP_SUMMARY.test(text) && !/PERATUS\s+GAJI\s+BERSIH/i.test(text)) summaryRows.push(row);
 
       if (layout.statutoryY !== null && row.y <= layout.statutoryY) return;
       if (PAYSLIP_SKIP.test(text)) return;
@@ -955,8 +967,11 @@
 
     summaryRows.forEach(function (row) {
       var g = summaryAmount(row, /GROSS\s*(EARNINGS?|PAY)/i, /TOTAL\s*DEDUCTIONS?/i);
+      if (g === null) g = summaryAmount(row, /JUMLAH\s+PENDAPATAN/i, /JUMLAH\s+POTONGAN/i);
       var d = summaryAmount(row, /TOTAL\s*DEDUCTIONS?/i, /NET\s*PAY/i);
+      if (d === null) d = summaryAmount(row, /JUMLAH\s+POTONGAN/i, null);
       var n = summaryAmount(row, /NET\s*PAY/i, null);
+      if (n === null) n = summaryAmount(row, /GAJI\s*BERSIH/i, null);
       if (g !== null) r.grossPay = g;
       if (d !== null) r.totalDeduction = d;
       if (n !== null) r.netPay = n;

@@ -83,8 +83,9 @@
     }
     var spouse = spouseFromText(fields.spouseWorking || fields.spouseOccupation ||
       fields.spouseEmployment);
-    /* Application forms: a married applicant is treated as having a working spouse. */
+    /* Application forms: married = working spouse, single = not working spouse. */
     if (marital === 'MARRIED') spouse = 'YES';
+    else if (marital === 'SINGLE') spouse = 'NO';
     if (spouse) {
       c.spouseWorking = spouse;
       applied.push('spouse ' + (spouse === 'YES' ? 'working' : 'not working'));

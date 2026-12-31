@@ -515,10 +515,22 @@
         'tools/ocr_appform.py and import the case file, or key the fields in manually.');
       return result;
     }
-    var isCreditCardForm = /Credit\s*Card\s*-?\s*i\s+Application\s+Form/i.test(all) &&
-      /MONTHLY INCOME DETAILS|PERSONAL DETAILS/i.test(all);
+    var ccTitle = /Credit\s*Card\s*-?\s*i\s+Application\s+Form/i.test(all);
+    var isCreditCardForm = ccTitle &&
+      /PRODUCT\s+TYPE/i.test(all) &&
+      /PERSONAL\s+DETAILS/i.test(all) &&
+      /MONTHLY\s+INCOME\s+DETAILS/i.test(all) &&
+      /New\s+NRIC\s+No\.?/i.test(all) &&
+      /Employment\s+Status\s*:/i.test(all) &&
+      /VISA\s+Platinum/i.test(all) &&
+      /VISA\s+Signature/i.test(all);
     if (isCreditCardForm) {
       return parseCreditCardRows(rows, result);
+    }
+    if (ccTitle) {
+      result.warnings.push('This PDF looks like a different credit card application form version. ' +
+        'Only the Al Rajhi Credit Card-i Application Form (ENG) - Aug 2026 is supported.');
+      return result;
     }
     if (!/Personal Financing-i Application|Financing Details/i.test(all)) {
       result.warnings.push('This PDF does not look like a supported Al Rajhi application form.');
