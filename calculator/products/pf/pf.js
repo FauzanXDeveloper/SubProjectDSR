@@ -51,12 +51,11 @@
           '<div class="pf-panel"><h4>Financing Details</h4><div class="grid c3">' +
           '<div class="field"><label>Financing Requested (RM)</label><input class="editable" data-pf="amount" type="text" inputmode="decimal" data-fmt="money" value="' + esc(a.amount) + '"></div>' +
           pfTenureField('pf-tenure-' + i, a.tenureMonths, 'data-pf="tenureMonths"') +
-          '<div class="field"><label>Profit Rate Deviation/Others (%)</label><input class="editable" data-pf="deviationPct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.deviationPct) + '"></div>' +
           '</div></div>' +
           '<div class="pf-panel"><h4>Pricing</h4><div class="grid c3">' +
           '<div class="field"><label>Risk Rating</label><span class="readonly-val" id="pf-app-risk-' + i + '">-</span></div>' +
-          '<div class="field"><label>Profit Rate</label><span class="readonly-val" id="pf-app-rate-' + i + '">-</span></div>' +
-          '<div class="field"><label>EPR</label><span class="readonly-val" id="pf-app-epr-' + i + '">-</span></div>' +
+          '<div class="field"><label>Profit Rate (%)</label><input class="editable" data-pf="profitRatePct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.profitRatePct || '') + '"></div>' +
+          '<div class="field"><label>EPR (%)</label><input class="editable" data-pf="eprPct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.eprPct || '') + '"></div>' +
           '</div></div>' +
           '</div>' +
           '<div id="pf-out-' + i + '"></div>' +
@@ -75,29 +74,32 @@
       '<div class="pf-panel"><h4>Financing Details</h4><div class="grid c3">' +
       field('Financing Requested (RM)', 'pf-amount', p.amount, { fmt: 'money' }) +
       pfTenureField('pf-tenure', p.tenureMonths) +
-      field('Profit Rate Deviation/Others (%)', 'pf-dev', p.deviationPct, { step: '0.01' }) +
       '</div></div>' +
       '<div class="pf-panel"><h4>Pricing</h4><div class="grid c3">' +
       '<div class="field"><label>Risk Rating</label>' +
       '<span class="readonly-val" id="pf-risk">-</span></div>' +
-      '<div class="field"><label>Profit Rate</label>' +
-      '<span class="readonly-val" id="pf-rate-flat">-</span></div>' +
-      '<div class="field"><label>EPR</label>' +
-      '<span class="readonly-val" id="pf-rate-epr">-</span></div>' +
+      field('Profit Rate (%)', 'pf-profit', p.profitRatePct, { fmt: 'pct' }) +
+      field('EPR (%)', 'pf-epr', p.eprPct, { fmt: 'pct' }) +
       '</div></div>' +
       '</div>' +
       '<div id="pf-out"></div>';
     el('panel-pf').innerHTML = cardShell('card-pf', 'Personal Financing - DSR Evaluation', body);
     bindNum('pf-amount', p, 'amount');
     bindSelect('pf-tenure', p, 'tenureMonths');
-    bindNum('pf-dev', p, 'deviationPct');
+    bindNum('pf-profit', p, 'profitRatePct');
+    bindNum('pf-epr', p, 'eprPct');
   };
+
+  function pctFrac(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!/\d/.test(s)) return null;
+    return num(s) / 100;
+  }
 
   function pfAppResultHtml(r) {
     var rgLabel = r.riskGrade != null ? 'RG' + r.riskGrade
       : (r.iScore ? 'No grade' : 'iScore missing');
-    var rateLabel = r.deviationUsed ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
-      : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : 'NA');
+    var rateLabel = r.rateFrac != null ? (r.rateFrac * 100).toFixed(2) + '%' : 'NA';
     return '<div class="subhead">' + esc(r.name) + ' - result</div>' +
       '<div class="tile-grid" style="margin-top:10px">' +
       tile('Risk Rating', rgLabel, 'accent') +
@@ -120,10 +122,6 @@
 
       var riskEl = el('pf-app-risk-' + i);
       if (riskEl) riskEl.textContent = labels.risk;
-      var rateEl = el('pf-app-rate-' + i);
-      if (rateEl) rateEl.textContent = labels.rate;
-      var eprEl = el('pf-app-epr-' + i);
-      if (eprEl) eprEl.textContent = labels.epr;
 
       var cell = el('pf-out-' + i);
       if (cell) cell.innerHTML = showResults === false ? '' : pfAppResultHtml(r);
@@ -153,7 +151,7 @@
       if (t.id === 'pf-addapp') {
         var avail = App.availablePFApplicants();
         if (avail.length) {
-          App.state.pf.apps.push({ applicant: avail[0].key, amount: '', tenureMonths: '', deviationPct: '' });
+          App.state.pf.apps.push({ applicant: avail[0].key, amount: '', tenureMonths: '', profitRatePct: '', eprPct: '' });
           App.renderPF(); App.refreshOutputs();
         }
         return;
@@ -171,10 +169,8 @@ App.computePF = function () {
     var amount = num(p.amount), months = num(p.tenureMonths);
 
     var riskGrade = E.riskGradeFromIScore(s.iScore);
-    var rates = E.lookupPFRates(c.grossIncome, amount, months, riskGrade);
-
-    var deviation = num(p.deviationPct);
-    var rateFrac = deviation > 0 ? deviation / 100 : rates.flat;
+    var rateFrac = pctFrac(p.profitRatePct);
+    var eprRate = pctFrac(p.eprPct);
 
     var gradeMax = riskGrade != null ? E.CONFIG.pf.gradeMax[riskGrade] : null;
     var gate = E.pfEligibilityGate(c.grossIncome, amount, gradeMax);
@@ -229,9 +225,10 @@ App.computePF = function () {
     });
 
     return {
-      riskGrade: riskGrade, iScore: s.iScore, product: rates.product,
-      flatRate: rates.flat, eprRate: rates.epr,
-      deviationUsed: deviation > 0, rateFrac: rateFrac,
+      riskGrade: riskGrade, iScore: s.iScore,
+      product: E.classifyPFProduct ? E.classifyPFProduct(amount, c.grossIncome) : '',
+      flatRate: rateFrac, eprRate: eprRate,
+      deviationUsed: false, rateFrac: rateFrac,
       gate: gate, instalment: instalment,
       newCommitment: newCommitment,
       ndi: ndi, newDSR: newDSR,
@@ -258,11 +255,10 @@ App.computePF = function () {
     var pers = applicantPersonalIncome(pfApp.applicant);
     var iScore = applicantIScore(pfApp.applicant);
     var amount = num(pfApp.amount), months = num(pfApp.tenureMonths);
-    var deviation = num(pfApp.deviationPct);
 
     var riskGrade = E.riskGradeFromIScore(iScore);
-    var rates = E.lookupPFRates(pers.gross, amount, months, riskGrade);
-    var rateFrac = deviation > 0 ? deviation / 100 : rates.flat;
+    var rateFrac = pctFrac(pfApp.profitRatePct);
+    var eprRate = pctFrac(pfApp.eprPct);
 
     var gradeMax = riskGrade != null ? E.CONFIG.pf.gradeMax[riskGrade] : null;
     var gate = E.pfEligibilityGate(pers.gross, amount, gradeMax);
@@ -327,8 +323,9 @@ App.computePF = function () {
     return {
       app: pfApp, applicant: pfApp.applicant, name: applicantName(pfApp.applicant),
       personal: pers, iScore: iScore, riskGrade: riskGrade,
-      product: rates.product, flatRate: rates.flat, eprRate: rates.epr,
-      deviationUsed: deviation > 0, rateFrac: rateFrac,
+      product: E.classifyPFProduct ? E.classifyPFProduct(amount, pers.gross) : '',
+      flatRate: rateFrac, eprRate: eprRate,
+      deviationUsed: false, rateFrac: rateFrac,
       amount: amount, months: months, gate: gate, instalment: instalment,
       existing: existing, newCommitment: newCommitment, dsr: dsr, ndi: ndi,
       unsecOutstanding: unsecOutstanding, unsecDSR: unsecDSR,
@@ -353,11 +350,16 @@ App.computePF = function () {
     var pf = App.state.pf;
     if (!pf.apps) pf.apps = [];
     if (!pf.apps.length) {
-      pf.apps.push({ applicant: 'MAIN', amount: pf.amount || '', tenureMonths: pf.tenureMonths || '', deviationPct: pf.deviationPct || '' });
+      pf.apps.push({
+        applicant: 'MAIN', amount: pf.amount || '', tenureMonths: pf.tenureMonths || '',
+        profitRatePct: pf.profitRatePct || '', eprPct: pf.eprPct || ''
+      });
     }
     var valid = {}; hfApplicantList().forEach(function (a) { valid[a.key] = true; });
     pf.apps = pf.apps.filter(function (a) { return valid[a.applicant]; });
-    if (!pf.apps.length) pf.apps.push({ applicant: 'MAIN', amount: '', tenureMonths: '', deviationPct: '' });
+    if (!pf.apps.length) {
+      pf.apps.push({ applicant: 'MAIN', amount: '', tenureMonths: '', profitRatePct: '', eprPct: '' });
+    }
   }
 
   App.refreshPF = function () {
@@ -374,13 +376,6 @@ App.computePF = function () {
     var riskEl = el('pf-risk');
     if (riskEl) riskEl.textContent = r.riskGrade != null
       ? 'RG' + r.riskGrade : '-';
-    var flatEl = el('pf-rate-flat');
-    if (flatEl) flatEl.textContent = r.deviationUsed
-      ? 'Deviation - ' + (r.rateFrac * 100).toFixed(2) + '%'
-      : (r.flatRate != null ? 'Fixed Rate - ' + (r.flatRate * 100).toFixed(2) + '%' : '-');
-    var eprEl = el('pf-rate-epr');
-    if (eprEl) eprEl.textContent = r.eprRate != null
-      ? 'EPR - ' + (r.eprRate * 100).toFixed(2) + '%' : '-';
 
     /* In PF + CC the results render under the CC panel. */
     if (App.mode === 'pf-cc') {
@@ -440,9 +435,7 @@ App.computePF = function () {
     var risk = r.riskGrade != null
       ? 'RG' + r.riskGrade
       : (r.iScore ? 'No grade' : 'iScore missing');
-    var rate = r.deviationUsed
-      ? 'Deviation ' + (r.rateFrac * 100).toFixed(2) + '%'
-      : (r.flatRate != null ? 'Fixed ' + (r.flatRate * 100).toFixed(2) + '%' : '-');
+    var rate = r.rateFrac != null ? (r.rateFrac * 100).toFixed(2) + '%' : '-';
     var epr = r.eprRate != null ? (r.eprRate * 100).toFixed(2) + '%' : '-';
     return { risk: risk, rate: rate, epr: epr };
   }

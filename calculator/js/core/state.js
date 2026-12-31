@@ -122,7 +122,7 @@ function defaultState() {
       pf: {
 
         amount: '', tenureMonths: '',
-        deviationPct: '',
+        profitRatePct: '', eprPct: '',
 
         apps: []
       },
