@@ -55,7 +55,6 @@
           '<div class="pf-panel"><h4>Pricing</h4><div class="grid c3">' +
           '<div class="field"><label>Risk Rating</label><span class="readonly-val" id="pf-app-risk-' + i + '">-</span></div>' +
           '<div class="field"><label>Profit Rate (%)</label><input class="editable" data-pf="profitRatePct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.profitRatePct || '') + '"></div>' +
-          '<div class="field"><label>EPR (%)</label><input class="editable" data-pf="eprPct" type="text" inputmode="decimal" data-fmt="pct" value="' + esc(a.eprPct || '') + '"></div>' +
           '</div></div>' +
           '</div>' +
           '<div id="pf-out-' + i + '"></div>' +
@@ -79,7 +78,6 @@
       '<div class="field"><label>Risk Rating</label>' +
       '<span class="readonly-val" id="pf-risk">-</span></div>' +
       field('Profit Rate (%)', 'pf-profit', p.profitRatePct, { fmt: 'pct' }) +
-      field('EPR (%)', 'pf-epr', p.eprPct, { fmt: 'pct' }) +
       '</div></div>' +
       '</div>' +
       '<div id="pf-out"></div>';
@@ -87,7 +85,6 @@
     bindNum('pf-amount', p, 'amount');
     bindSelect('pf-tenure', p, 'tenureMonths');
     bindNum('pf-profit', p, 'profitRatePct');
-    bindNum('pf-epr', p, 'eprPct');
   };
 
   function pctFrac(v) {
@@ -452,7 +449,6 @@ App.computePF = function () {
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
         { label: 'Profit Rate', value: labels.rate },
-        { label: 'EPR', value: labels.epr },
         { label: 'Risk Rating', value: labels.risk },
         { label: 'Existing Commitment', value: fmt(computed.grandTotal) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
@@ -479,7 +475,6 @@ App.computePF = function () {
       cards: [
         { label: 'Monthly Instalment', value: fmt(r.instalment), cls: 'accent' },
         { label: 'Profit Rate', value: labels.rate },
-        { label: 'EPR', value: labels.epr },
         { label: 'Risk Rating', value: labels.risk },
         { label: 'Existing Commitment', value: fmt(r.existing) },
         { label: 'New Commitment', value: fmt(r.newCommitment) },
