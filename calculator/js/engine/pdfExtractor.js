@@ -49,18 +49,20 @@
       } else if (name === 'constructPath') {
         var args = ops.argsArray[i] || [];
         var codes = args[0] || [];
-        if (codes.length !== 3 || codes[0] !== 13 || codes[1] !== 14 || codes[2] !== 14) continue;
+        var isVeeTick = codes.length === 3 && codes[0] === 13 && codes[1] === 14 && codes[2] === 14;
+        var isSlashTick = codes.length === 2 && codes[0] === 13 && codes[1] === 14;
+        if (!isVeeTick && !isSlashTick) continue;
         var nextName = names[ops.fnArray[i + 1]];
         if (nextName !== 'stroke' && nextName !== 'closeStroke' &&
             nextName !== 'fillStroke' && nextName !== 'eoFillStroke') continue;
 
         var coords = args[1] || [];
-        if (coords.length < 6) continue;
-        var p1 = pdfMatrixPoint(ctm, coords[0], coords[1]);
-        var p2 = pdfMatrixPoint(ctm, coords[2], coords[3]);
-        var p3 = pdfMatrixPoint(ctm, coords[4], coords[5]);
-        var xs = [p1[0], p2[0], p3[0]];
-        var ys = [p1[1], p2[1], p3[1]];
+        if (coords.length < (isVeeTick ? 6 : 4)) continue;
+        var pts = [pdfMatrixPoint(ctm, coords[0], coords[1]),
+                   pdfMatrixPoint(ctm, coords[2], coords[3])];
+        if (isVeeTick) pts.push(pdfMatrixPoint(ctm, coords[4], coords[5]));
+        var xs = pts.map(function (pt) { return pt[0]; });
+        var ys = pts.map(function (pt) { return pt[1]; });
         var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
         var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
         var w = x1 - x0, h = y1 - y0;

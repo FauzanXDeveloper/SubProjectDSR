@@ -319,8 +319,13 @@
   function ccOptionTicked(row, ticks, optionRe) {
     if (!row || !row.items || !ticks || !ticks.length) return false;
     for (var i = 0; i < row.items.length; i++) {
-      var str = clean(row.items[i].str);
-      if (!optionRe.test(str)) continue;
+      /* Multi-word options can be split into separate text items. */
+      var phrase = '';
+      for (var k = i; k < row.items.length && k < i + 4; k++) {
+        phrase += (phrase ? ' ' : '') + clean(row.items[k].str);
+        if (phrase.length > 40) break;
+      }
+      if (!optionRe.test(phrase)) continue;
       var x = row.items[i].x;
       for (var j = 0; j < ticks.length; j++) {
         var t = ticks[j];
