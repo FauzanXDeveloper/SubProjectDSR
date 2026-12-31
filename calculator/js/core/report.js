@@ -117,7 +117,6 @@ function applicantHtml() {
       ['Age', c.age != null ? c.age + ' years' : '-'],
       ['Type', dash(s.customer.type)],
       ['Segment', dash(s.customer.segment)],
-      ['Class', dash(s.customer.cardType)],
       ['Risk Grade', (function () {
         var g = E.riskGradeFromIScore(s.iScore);
         return g != null ? 'RG' + g : '-';
@@ -385,7 +384,7 @@ function applicantHtml() {
           ['Net Disposable Income (NDI)', fmt(r.ndi)],
           ['New DSR', pct(r.newDSR, DP)],
           ['Current DSR', pct(r.currentDSR, DP)],
-          ['Net Income Increament (v2)', fmt(r.assumedNetIncome)],
+          ['Net Income Increment (v2)', fmt(r.assumedNetIncome)],
           ['Existing PF (outstanding)', fmt(r.pfAggregate.existingPF)],
           ['New PF (this application)', fmt(r.pfAggregate.newPF)],
           ['PF Aggregated (outstanding)', fmt(r.pfAggregate.totalPF)],

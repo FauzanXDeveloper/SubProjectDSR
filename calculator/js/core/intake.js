@@ -446,8 +446,6 @@ App.renderCustomer = function () {
         (iscoreLocked ? ' disabled title="From the Experian report - click Edit Step A to change"' : '') +
         ' placeholder="iScore"', riskGradeText(),
         stepAOrig ? stepAOrig.iScore : App.state.iScore, App.state.iScore, origIscoreText) + '</div>' +
-      '<div class="field"><label>Customer Class</label>' +
-      '<span class="readonly-val" id="cust-cardtype">' + esc(c.cardType) + '</span></div>' +
       lastField +
       '</div>' +
       (App.customerDetailsV2 ? App.customerDetailsV2.html() : '');
@@ -2010,8 +2008,6 @@ App.renderCCRIS = function () {
         ('0' + (bbaToday.getMonth() + 1)).slice(-2) + '/' + bbaToday.getFullYear();
     }
 
-    var cardTypeEl = el('cust-cardtype');
-    if (cardTypeEl) cardTypeEl.textContent = s.customer.cardType || '-';
     var reportDateEl = el('cust-reportdate');
     if (reportDateEl) {
       if (reportDateEl.tagName === 'INPUT') {
@@ -2139,12 +2135,12 @@ App.renderCCRIS = function () {
       }) : null;
       t.push(['GROSS INCOME', fmt(c.grossIncome)]);
       t.push(['NET INCOME', fmt(c.netIncome)]);
-      t.push(['NET INCOME INCREAMENT',
+      t.push(['NET INCOME INCREMENT',
         assumed && assumed.applied ? fmt(assumed.assumedNetIncome) : '-']);
       tiles.innerHTML = t.map(function (x) {
         var cls = x[0] === 'NET INCOME' ? ' inc-net'
           : (x[0] === 'GROSS INCOME' ? ' inc-total'
-          : (x[0] === 'NET INCOME INCREAMENT' ? ' inc-assumed' : ''));
+          : (x[0] === 'NET INCOME INCREMENT' ? ' inc-assumed' : ''));
         return '<div class="inc-card' + cls + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>';
       }).join('');
     }

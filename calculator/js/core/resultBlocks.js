@@ -56,7 +56,7 @@
     var v2Block =
       '<div class="subhead">New stress test (v2)</div>' +
       '<div class="tile-grid">' +
-      tile('Net Income Increament', fmt(v2.assumedNetIncome)) +
+      tile('Net Income Increment', fmt(v2.assumedNetIncome)) +
       tile('Stress NDI (v2)', fmt(v2.stressNdi), v2.applied ? 'accent' : '') +
       tile('Stress DSR (v2)', v2.applied ? fmtPct(v2.stressDsr, DP) : '-') +
       tile('Workplace Location', v2.workplace || '-') +
