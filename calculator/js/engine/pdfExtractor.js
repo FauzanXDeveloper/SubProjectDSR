@@ -82,13 +82,26 @@
     }
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
     var wantTicks = !!(options && (options === true || options.ticks));
+    var wantAnnotations = !!(options && options.annotations);
     var buf = await file.arrayBuffer();
     var pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     var rows = [];
     var pageTicks = {};
+    var pageAnnots = {};
     for (var p = 1; p <= pdf.numPages; p++) {
       var page = await pdf.getPage(p);
       var content = await page.getTextContent();
+      if (wantAnnotations && p <= 3 && page.getAnnotations) {
+        var rawAnnots = await page.getAnnotations();
+        var annotList = [];
+        rawAnnots.forEach(function (an) {
+          if (an.subtype !== 'FreeText') return;
+          var text = (an.contentsObj && an.contentsObj.str) || an.contents || '';
+          if (!String(text).trim()) return;
+          annotList.push({ subtype: an.subtype, text: String(text), rect: an.rect || [] });
+        });
+        if (annotList.length) pageAnnots[p] = annotList;
+      }
       var pageRows = [];
       content.items.forEach(function (item) {
         var str = (item.str || '').trim();
@@ -113,6 +126,7 @@
       }
     }
     rows.pageTicks = pageTicks;
+    rows.pageAnnots = pageAnnots;
     return rows;
   }
 
