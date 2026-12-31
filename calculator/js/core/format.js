@@ -220,6 +220,24 @@
       if (input.type === 'hidden' || input.type === 'file') continue;
       return input;
     }
+
+    /* Last column: continue at the first editable cell of the next month row. */
+    var tbody = row.parentNode;
+    if (!tbody) return null;
+    var rows = tbody.querySelectorAll('tr[data-mi]');
+    var rowIdx = -1;
+    for (var r = 0; r < rows.length; r++) {
+      if (rows[r] === row) { rowIdx = r; break; }
+    }
+    for (var nr = rowIdx + 1; nr < rows.length; nr++) {
+      var nextInputs = rows[nr].querySelectorAll('input[data-mf]');
+      for (var k = 0; k < nextInputs.length; k++) {
+        var candidate = nextInputs[k];
+        if (candidate.disabled || candidate.readOnly) continue;
+        if (candidate.type === 'hidden' || candidate.type === 'file') continue;
+        return candidate;
+      }
+    }
     return null;
   }
 
